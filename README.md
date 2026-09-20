@@ -123,6 +123,13 @@ Tres cosas que conviene saber antes de consumir esta API:
 El objetivo de T54 (815 °C) es **política del CDC**, no consigna del control:
 se ajusta con `CDC_TURB_OBJETIVO_T54` sin tocar código.
 
+En el tablero hay una pestaña **Turbinas** con, por máquina: un corte funcional
+de la turbina con los valores dibujados donde se miden (admisión, compresor,
+combustión, turbina del generador de gas, turbina de potencia y generador), la
+barra de techo con los dos límites y el margen, las magnitudes de operación en
+SI y un desplegable con todos los tags crudos de aguas arriba. La vista sondea
+solo mientras está visible; todavía no usa SSE.
+
 Requiere **salida HTTPS del contenedor** hacia `aviationweather.gov` (METAR de
 SAWE) para la presión; sin ella el techo queda degradado. Ver
 `deploy/cerg-cdc.env.example` para el resto de las variables.

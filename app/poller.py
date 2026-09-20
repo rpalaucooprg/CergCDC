@@ -34,6 +34,12 @@ logging.basicConfig(
 )
 log = logging.getLogger("cerg.poller")
 
+# httpx registra CADA request en INFO. Con 4 consultas por ciclo cada 5 s son
+# ~69.000 lineas por dia que tapan las utiles (presion, degradado, alarmas) en
+# el journal. Se sube a WARNING: los fallos siguen quedando registrados, y el
+# resultado de cada ciclo ya se loguea aca.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
 _running = True
 
 

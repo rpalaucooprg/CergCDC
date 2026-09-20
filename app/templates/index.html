@@ -369,6 +369,111 @@ canvas#fdChart{width:100%; height:220px; display:block; cursor:crosshair}
 }
 .fd-msg.show{display:flex}
 
+/* ---------- Pestañas ---------- */
+.tabs{
+  position:sticky; top:53px; z-index:15;
+  background:rgba(11,18,32,.88); backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);
+}
+.tabs-inner{max-width:1360px; margin:0 auto; padding:0 20px; display:flex; gap:4px}
+.tab{
+  background:none; border:none; border-bottom:2px solid transparent;
+  color:var(--muted); font-family:var(--font-display); font-weight:600;
+  font-size:14px; letter-spacing:.09em; text-transform:uppercase;
+  padding:11px 14px 9px; line-height:1;
+}
+.tab:hover{color:var(--text)}
+.tab[aria-selected="true"]{color:var(--text); border-bottom-color:var(--gen)}
+.view[hidden]{display:none}
+
+/* ---------- Turbinas ---------- */
+.turb-card{
+  background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
+  padding:16px; margin-bottom:18px;
+}
+.turb-card.on{border-color:rgba(255,180,84,.35)}
+.turb-head{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:4px}
+.turb-head .tid{font-family:var(--font-display); font-size:24px; font-weight:700; letter-spacing:.05em}
+.turb-head .tdesc{font-size:12px; color:var(--muted)}
+.turb-age{margin-left:auto; font-family:var(--font-mono); font-size:11px; color:var(--faint)}
+
+/* Esquema de la máquina */
+.tsvg-wrap{overflow-x:auto; margin:6px 0 14px}
+.tsvg{display:block; min-width:760px; width:100%; height:auto}
+.tsvg .lbl{fill:var(--muted); font-family:var(--font-body); font-size:9px;
+  letter-spacing:.12em; text-transform:uppercase}
+.tsvg .val{fill:var(--text); font-family:var(--font-mono); font-size:13px; font-weight:600}
+.tsvg .unit{fill:var(--muted); font-family:var(--font-mono); font-size:9px}
+.tsvg .part{fill:var(--muted); font-family:var(--font-body); font-size:9.5px;
+  letter-spacing:.07em; text-transform:uppercase}
+.tsvg .lead{stroke:var(--line); stroke-width:1; stroke-dasharray:2 2}
+.tsvg.off{opacity:.42}
+
+/* Barra de techo de potencia */
+.techo{border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:14px}
+.techo.degradado{border-color:rgba(255,209,102,.45); background:rgba(255,209,102,.05)}
+.techo-top{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px}
+.techo-top .t{font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted)}
+.techo-bar{
+  position:relative; height:26px; border-radius:6px;
+  background:var(--line-soft); overflow:visible; margin:20px 0 6px;
+}
+.techo-bar .fill{
+  position:absolute; left:0; top:0; bottom:0; border-radius:6px 0 0 6px;
+  background:linear-gradient(90deg, var(--gen-dim), var(--gen)); transition:width .6s ease;
+}
+.techo-bar .mark{position:absolute; top:-7px; bottom:-7px; width:2px}
+.techo-bar .mark.lim{background:var(--faint)}
+.techo-bar .mark.act{background:var(--bad); width:3px}
+.techo-bar .mark::after{
+  content:attr(data-l); position:absolute; top:-15px; left:50%; transform:translateX(-50%);
+  font-family:var(--font-mono); font-size:9.5px; color:var(--muted); white-space:nowrap;
+}
+.techo-bar .mark.act::after{color:var(--bad)}
+/* El límite que NO ata se rotula por DEBAJO: cuando los dos están cerca (que
+   es lo habitual, y justo cuando más importa verlos) los rótulos arriba se
+   pisan y no se lee ninguno. */
+.techo-bar .mark.lim::after{top:auto; bottom:-15px}
+.techo-scale{display:flex; justify-content:space-between;
+  font-family:var(--font-mono); font-size:10px; color:var(--faint)}
+.techo-nums{
+  display:grid; gap:8px; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr));
+  margin-top:12px;
+}
+.techo-n{background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:7px 10px}
+.techo-n .k{font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); display:block}
+.techo-n .v{font-family:var(--font-mono); font-size:15px; margin-top:2px; display:block}
+.techo-n .v small{font-size:10px; color:var(--muted)}
+.techo-nota{font-size:11.5px; color:var(--muted); margin-top:10px; line-height:1.5}
+.techo-nota b{color:var(--warn); font-weight:600}
+
+/* Tablas de valores */
+.turb-kv{
+  display:grid; gap:8px; grid-template-columns:repeat(auto-fit, minmax(118px, 1fr));
+}
+.turb-kv .c{background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:7px 10px}
+.turb-kv .k{font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); display:block}
+.turb-kv .v{font-family:var(--font-mono); font-size:14px; margin-top:2px; display:block}
+.turb-kv .v small{font-size:10px; color:var(--muted)}
+.turb-sub{font-size:11px; letter-spacing:.12em; text-transform:uppercase;
+  color:var(--faint); margin:16px 0 8px}
+details.turb-raw{margin-top:16px; border-top:1px solid var(--line-soft); padding-top:10px}
+details.turb-raw summary{
+  cursor:pointer; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted);
+}
+details.turb-raw summary:hover{color:var(--text)}
+.raw-grid{
+  display:grid; gap:2px 14px; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr));
+  margin-top:10px; font-family:var(--font-mono); font-size:11.5px; max-height:320px; overflow:auto;
+}
+.raw-grid div{display:flex; justify-content:space-between; gap:8px;
+  border-bottom:1px solid var(--line-soft); padding:2px 0}
+.raw-grid span{color:var(--muted)}
+.turb-msg{
+  border:1px solid var(--line); border-radius:var(--radius); background:var(--panel);
+  padding:28px; text-align:center; color:var(--muted); font-size:13px; line-height:1.6;
+}
+
 footer{
   max-width:1360px; margin:0 auto; padding:10px 20px 30px;
   color:var(--faint); font-size:11px; display:flex; gap:14px; flex-wrap:wrap;
@@ -410,7 +515,16 @@ footer{
   <span>Se muestran los últimos datos recibidos (<span id="staleAge">—</span>). Reintentando…</span>
 </div>
 
+<nav class="tabs" aria-label="Vistas">
+  <div class="tabs-inner" role="tablist">
+    <button class="tab" id="tabPlanta" role="tab" aria-selected="true" aria-controls="viewPlanta">Planta</button>
+    <button class="tab" id="tabTurbinas" role="tab" aria-selected="false" aria-controls="viewTurbinas">Turbinas</button>
+  </div>
+</nav>
+
 <main>
+
+<div class="view" id="viewPlanta" role="tabpanel" aria-labelledby="tabPlanta">
 
   <!-- KPIs -->
   <div class="kpis" id="kpis">
@@ -532,11 +646,24 @@ footer{
     <div class="alarms" id="alarmList"></div>
   </section>
 
+</div><!-- /viewPlanta -->
+
+<div class="view" id="viewTurbinas" role="tabpanel" aria-labelledby="tabTurbinas" hidden>
+  <section aria-labelledby="hTurb">
+    <div class="sec-head">
+      <h2 id="hTurb" class="tag-gen">Turbinas de gas</h2>
+      <div class="rule"></div>
+      <span class="note" id="turbNote">—</span>
+    </div>
+    <div id="turbList"></div>
+  </section>
+</div><!-- /viewTurbinas -->
+
 </main>
 
 <footer>
   <span>CERG · Río Grande, Tierra del Fuego</span>
-  <span>Fuentes: <code>/api/protection</code> · <code>/api/genprotection</code></span>
+  <span>Fuentes: <code>/api/protection</code> · <code>/api/genprotection</code> · <code>/api/tg3</code> · <code>/api/tg4</code></span>
   <span id="ftInfo"></span>
 </footer>
 
@@ -1944,9 +2071,461 @@ const DEMO_GENS = [
 {"ip":"10.10.1.104","id":"TG4","irl":0,"isl":0,"itl":0.8,"irn":1206.4,"isn":1217.2,"itn":1216,"vr":7788,"vs":7800,"vt":7788,"p":27802052,"q":6089973,"s":28344222,"fPmed":0.98,"fr":50.05,"ctRf":400,"ctRn":10,"vtRf":120,"vtRn":31,"seca_cerrado":true,"secb_cerrado":false,"int52_cerrado":true,"int52_extraido":false,"intPie_cerrado":true,"intCe_cerrado":false,"estProt_1":0,"estProt_2":0,"estProt_3":0,"estProt_4":0,"connection_State":0}
 ];
 
+/* =====================================================================
+   Turbinas — datos de funcionamiento de TG3/TG4 y techo de potencia
+
+   Fuente distinta del resto del tablero: GET /api/v1/turbinas/ (que a su vez
+   lee de PostgreSQL, no de la usina). Todavía NO viaja por SSE, así que esta
+   vista tiene su propio sondeo, activo SOLO mientras la pestaña está visible.
+
+   Las dos máquinas reportan en unidades distintas aguas arriba (TG3 métrico,
+   TG4 imperial); acá siempre llega ya normalizado a SI desde /actual. La tabla
+   de tags crudos, en cambio, muestra los valores TAL CUAL, con sus unidades
+   originales — por eso está separada y avisada.
+   ===================================================================== */
+const TURB_API = `${API}/api/v1/turbinas`;
+const turb = {
+  maquinas: [],      // de GET /  (incluye si la máquina tiene modelo de techo)
+  datos: {},         // id -> registro de /actual
+  crudo: {},         // id -> tags de aguas arriba
+  abierto: {},       // id -> bool: tabla de tags crudos desplegada
+  timer: null,
+  cargado: false,
+  error: null
+};
+
+const _nfc = {};
+function nfd(nd){
+  return _nfc[nd] || (_nfc[nd] = new Intl.NumberFormat("es-AR",
+    { minimumFractionDigits:nd, maximumFractionDigits:nd }));
+}
+/* Formatea un valor que puede faltar. Nunca inventa un 0 donde hay null: la
+   diferencia entre "mide cero" y "no lo mide" importa. */
+function tv(v, nd=1){ return (v === null || v === undefined) ? "—" : nfd(nd).format(v); }
+
+function turbModelo(id){
+  const m = turb.maquinas.find(x => x.maquina === id);
+  return (m && m.modelo) || null;
+}
+
+/* ---------- Esquema de la máquina ----------
+   Corte funcional de la turbina de gas: admisión, compresor, cámara de
+   combustión, turbina del generador de gas y turbina de potencia libre que
+   arrastra el generador. Cada valor se dibuja donde realmente se mide. */
+function svgTurbina(d){
+  const op = d.operacion || {}, ex = d.extra || {}, dg = d.diagnostico || {};
+  const on = !!op.corriendo;
+  const g = `tg-${d.maquina}`;
+
+  const arriba = [
+    { x:62,  k:"Admisión T2", v:op.t_admision_c, u:"°C", nd:1 },
+    ex.ps3_bar != null
+      ? { x:366, k:"Descarga comp.", v:ex.ps3_bar, u:"bar", nd:2 }
+      : { x:366, k:"PS3 · PT1804", v:ex.ps3_crudo, u:"", nd:2 },
+    { x:535, k:"T escape", v:op.t_escape_c, u:"°C", nd:1 }
+  ].filter(c => c.v !== null && c.v !== undefined);
+
+  // NGG lleva su tope al lado: es el limitador duro y saber cuánto falta para
+  // tocarlo es justamente lo que se quiere ver de un vistazo.
+  const nggSub = dg.ngg_max_rpm != null ? ` / ${nfd(0).format(dg.ngg_max_rpm)} máx` : "";
+  // Claves cortas: el nombre de la parte ya va en la fila de arriba y
+  // repetirlo entero deja dos renglones casi iguales uno debajo del otro.
+  const abajo = [
+    { x:206, k:"NGG", v:op.ngg_rpm, u:`rpm${nggSub}`, nd:0 },
+    { x:602, k:"NPT", v:op.npt_rpm, u:"rpm", nd:0 }
+  ].filter(c => c.v !== null && c.v !== undefined);
+
+  const partes = [
+    [62,"Admisión"], [206,"Compresor"], [366,"Combustión"],
+    [472,"Turbina GG"], [602,"Turbina de potencia"], [800,"Generador"]
+  ];
+
+  const callout = (c, yl, yv) => `
+    <text class="lbl" x="${c.x}" y="${yl}" text-anchor="middle">${esc(c.k)}</text>
+    <text class="val" x="${c.x}" y="${yv}" text-anchor="middle">${tv(c.v, c.nd)}${
+      c.u ? ` <tspan class="unit">${esc(c.u)}</tspan>` : ""}</text>`;
+
+  // Etapas del compresor y de las turbinas: solo sugeridas, no son el conteo
+  // real de álabes.
+  const etapas = (x0, x1, n, y0a, y1a, y0b, y1b) => {
+    let s = "";
+    for(let i = 1; i < n; i++){
+      const f = i / n, x = x0 + (x1 - x0) * f;
+      s += `<line x1="${x}" y1="${y0a + (y1a - y0a) * f}" x2="${x}" y2="${
+        y0b + (y1b - y0b) * f}" stroke="currentColor" stroke-width=".7" opacity=".35"/>`;
+    }
+    return s;
+  };
+
+  return `
+  <svg class="tsvg${on ? "" : " off"}" viewBox="0 0 880 268" role="img"
+       aria-label="Esquema de ${esc(d.maquina)} con los valores medidos en cada etapa">
+    <defs>
+      <!-- userSpaceOnUse: un solo degradado frío→caliente a lo largo de TODA la
+           máquina. Con el default (objectBoundingBox) se reinicia en cada
+           polígono y el corte se ve rayado en vez de continuo. -->
+      <linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="24" y1="0" x2="714" y2="0">
+        <stop offset="0"   stop-color="var(--dist)"  stop-opacity=".30"/>
+        <stop offset=".38" stop-color="var(--dist)"  stop-opacity=".16"/>
+        <stop offset=".55" stop-color="var(--gen)"   stop-opacity=".30"/>
+        <stop offset="1"   stop-color="var(--gen)"   stop-opacity=".55"/>
+      </linearGradient>
+    </defs>
+
+    ${arriba.map(c => callout(c, 16, 32)).join("")}
+
+    <g stroke="var(--faint)" fill="url(#${g})" stroke-width="1.2" color="var(--faint)">
+      <polygon points="24,60 100,76 100,156 24,172"/>
+      <polygon points="100,76 312,100 312,132 100,156"/>
+      ${etapas(100, 312, 9, 76, 100, 156, 132)}
+      <polygon points="312,100 420,88 420,144 312,132"/>
+      <polygon points="420,88 524,70 524,162 420,144"/>
+      ${etapas(420, 524, 3, 88, 70, 144, 162)}
+      <polygon points="546,78 658,56 658,176 546,154"/>
+      ${etapas(546, 658, 3, 78, 56, 154, 176)}
+      <polygon points="658,56 714,46 714,186 658,176"/>
+    </g>
+
+    <g stroke="var(--faint)" stroke-width="2.5" opacity=".75">
+      <line x1="100" y1="116" x2="524" y2="116"/>
+      <line x1="546" y1="116" x2="762" y2="116"/>
+    </g>
+
+    <circle cx="800" cy="116" r="38" fill="var(--panel-2)"
+            stroke="${on ? "var(--gen)" : "var(--faint)"}" stroke-width="1.6"/>
+    <text x="800" y="124" text-anchor="middle" font-size="26"
+          font-family="var(--font-display)" font-weight="700"
+          fill="${on ? "var(--gen)" : "var(--faint)"}">G</text>
+
+    ${partes.map(([x, t]) =>
+      `<text class="part" x="${x}" y="212" text-anchor="middle">${esc(t)}</text>`).join("")}
+
+    ${abajo.map(c => callout(c, 230, 248)).join("")}
+
+    <text class="lbl" x="800" y="230" text-anchor="middle">Potencia activa</text>
+    <text class="val" x="800" y="250" text-anchor="middle" font-size="17">${
+      tv(op.mw, 2)} <tspan class="unit">MW</tspan></text>
+  </svg>`;
+}
+
+/* ---------- Barra de techo de potencia ----------
+   Solo para máquinas con modelo calibrado. Muestra dónde está la potencia
+   actual respecto del techo y cuál de los dos límites manda. */
+function techoHTML(d){
+  const op = d.operacion || {}, dg = d.diagnostico || {}, t = d.techo;
+  const mod = turbModelo(d.maquina);
+
+  if(!t){
+    return `<div class="techo degradado">
+      <div class="techo-top"><span class="t">Techo de potencia</span>
+        <span class="badge warn">sin calcular</span></div>
+      <div class="techo-nota">No se calcula el techo: <b>${
+        esc(d.motivo || "faltan insumos")}</b>. Se prefiere no dar un número
+        antes que dar uno sobre datos que no se pueden confiar.</div>
+    </div>`;
+  }
+
+  const escala = Math.max(21, Math.ceil(Math.max(t.techo_mw, op.mw || 0) + 1.5));
+  const pct = v => Math.max(0, Math.min(100, (v / escala) * 100));
+  const mw = op.mw;
+
+  // Con los dos límites pegados las marcas quedan una encima de otra; además,
+  // dentro de la banda del modelo no corresponde afirmar cuál manda. En ese
+  // caso se dibuja solo el que ata y los dos valores quedan en la grilla.
+  const separados = t.holgura_mw != null && t.holgura_mw >= (mod ? mod.banda_mw : 0.15);
+  const otro = t.limita === "NGG" ? t.mw_t54 : t.mw_ngg;
+  const marcas = [
+    `<span class="mark act" style="left:${pct(t.techo_mw)}%" data-l="techo ${
+      nfd(2).format(t.techo_mw)}"></span>`,
+    (separados && otro != null)
+      ? `<span class="mark lim" style="left:${pct(otro)}%" data-l="${
+          t.limita === "NGG" ? "T54" : "NGG"} ${nfd(2).format(otro)}"></span>`
+      : ""
+  ].join("");
+
+  const avisos = [];
+  if(t.empate) avisos.push(`<span class="badge warn" title="Los dos límites están más cerca que la banda del modelo: no corresponde afirmar cuál manda">empate T54 / NGG</span>`);
+  if(t.fuera_de_rango && t.fuera_de_rango.length)
+    avisos.push(`<span class="badge warn" title="El ajuste se calibró en MW 12,9–19,3 · T2 −2 a 16 °C · P 988–1027 hPa">fuera de rango: ${esc(t.fuera_de_rango.join(", "))}</span>`);
+  if(d.degradado) avisos.push(`<span class="badge bad">${esc(d.motivo || "degradado")}</span>`);
+
+  const p = d.presion || {};
+  return `
+  <div class="techo${d.degradado ? " degradado" : ""}">
+    <div class="techo-top">
+      <span class="t">Techo de potencia</span>
+      <span class="badge ${t.empate ? "warn" : "on"}">limita ${esc(t.limita)}</span>
+      ${avisos.join("")}
+    </div>
+    <div class="techo-bar">
+      <i class="fill" style="width:${pct(mw || 0)}%"></i>
+      ${marcas}
+    </div>
+    <div class="techo-scale"><span>0</span><span>${escala} MW</span></div>
+    <div class="techo-nums">
+      <div class="techo-n"><span class="k">Techo</span><span class="v">${
+        nfd(2).format(t.techo_mw)} <small>MW</small></span></div>
+      <div class="techo-n"><span class="k">Margen</span><span class="v">${
+        tv(dg.margen_mw, 2)} <small>MW</small></span></div>
+      <div class="techo-n"><span class="k">Límite T54</span><span class="v">${
+        tv(t.mw_t54, 2)} <small>MW</small></span></div>
+      <div class="techo-n"><span class="k">Límite NGG</span><span class="v">${
+        tv(t.mw_ngg, 2)} <small>MW</small></span></div>
+      <div class="techo-n"><span class="k">Objetivo T54</span><span class="v">${
+        tv(dg.objetivo_t54_c, 0)} <small>°C</small></span></div>
+      <div class="techo-n"><span class="k">T2 de cruce</span><span class="v">${
+        tv(dg.t2_cruce_c, 1)} <small>°C</small></span></div>
+      <div class="techo-n"><span class="k">Presión estación</span><span class="v">${
+        tv(p.p_estacion_hpa, 1)} <small>hPa · ${esc(p.p_fuente || "—")}</small></span></div>
+      <div class="techo-n"><span class="k">Desvío T54</span><span class="v">${
+        tv(dg.desvio_c, 2)} <small>°C</small></span></div>
+    </div>
+    <div class="techo-nota">
+      El objetivo de ${tv(dg.objetivo_t54_c, 0)} °C es <b>política del CDC</b>, no
+      consigna del control: el limitador real de la máquina está más arriba.
+      La banda del modelo es ±${mod ? nfd(2).format(mod.banda_mw) : "0,15"} MW, pero
+      en modo isócrono la máquina fluctúa <b>0,70 MW pico a pico</b> en la mediana
+      y hasta 1,40 MW en el percentil 95: la reserva que hay que dejar la manda
+      el swing, no el ajuste.
+    </div>
+  </div>`;
+}
+
+/* ---------- Valores de operación ---------- */
+const TURB_CAMPOS = [
+  ["mw", "Potencia activa", "MW", 2],
+  ["mvar", "Reactiva", "MVAr", 2],
+  ["mva", "Aparente", "MVA", 2],
+  ["fp", "Factor de potencia", "", 3],
+  ["hz", "Frecuencia", "Hz", 2],
+  ["kv", "Tensión", "kV", 2],
+  ["amp", "Corriente", "A", 0],
+  ["t_admision_c", "Admisión T2", "°C", 1],
+  ["t_escape_c", "T escape", "°C", 1],
+  ["ngg_rpm", "NGG", "rpm", 0],
+  ["npt_rpm", "NPT", "rpm", 0]
+];
+const TURB_EXTRA = {
+  t_descarga_comp_c: ["Descarga compresor", "°C", 1],
+  ps3_bar:           ["PS3", "bar", 2],
+  ps3_crudo:         ["PS3 (PT1804)", "", 3],
+  p_admision_hpa:    ["Presión admisión", "hPa", 1],
+  vsv_grados:        ["VSV", "°", 1],
+  p_gas_psi:         ["Presión de gas", "psi", 1],
+  caudal_gas_lbh:    ["Caudal de gas", "lb/h", 0],
+  humedad_pct:       ["Humedad", "%", 1],
+  t_cojinetes_c:     ["Cojinetes", "°C", 1]
+};
+
+function celdaKV(k, v, u, nd){
+  return `<div class="c"><span class="k">${esc(k)}</span><span class="v">${
+    tv(v, nd)}${u ? ` <small>${esc(u)}</small>` : ""}</span></div>`;
+}
+
+function sinModeloHTML(d){
+  return `<div class="techo">
+    <div class="techo-top"><span class="t">Techo de potencia</span>
+      <span class="badge">sin modelo</span></div>
+    <div class="techo-nota">${esc(d.maquina)}${d.descripcion ? ` (${esc(d.descripcion)})` : ""}
+      no tiene modelo de techo calibrado: <b>no comparte ningún coeficiente con
+      TG3</b>, ni siquiera el tope de velocidad del schedule. Estimar con los de
+      otra máquina daría un número creíble y equivocado. Igual se está guardando
+      su histórico, que es el dataset que hará falta el día que se ajuste su
+      propio modelo.</div>
+  </div>`;
+}
+
+function headHTML(d){
+  const on = !!(d.operacion && d.operacion.corriendo);
+  return `<span class="tid">${esc(d.maquina)}</span>
+    <span class="tdesc">${esc(d.descripcion || "")}</span>
+    <span class="badge ${on ? "on" : "off"}">${on ? "EN MARCHA" : "DETENIDA"}</span>
+    ${d.congelado ? `<span class="badge bad" title="Varias lecturas idénticas seguidas: el dato de aguas arriba parece pegado">tags congelados</span>` : ""}
+    <span class="turb-age">act. hace ${d.edad_s == null ? "—" : d.edad_s + " s"}</span>`;
+}
+
+/* Arma el esqueleto de una tarjeta UNA sola vez. Los valores se refrescan
+   después sobre este mismo DOM: si se reconstruyera el HTML en cada sondeo, al
+   operador se le perdería el scroll de la tabla de tags y cualquier texto que
+   estuviera seleccionando, cada 5 segundos. */
+function turbShell(id){
+  const art = document.createElement("article");
+  art.className = "turb-card";
+  art.id = `turb-${id}`;
+  art.innerHTML = `
+    <div class="turb-head"></div>
+    <div class="tsvg-wrap"></div>
+    <div class="slot-techo"></div>
+    <div class="turb-sub">Operación</div>
+    <div class="turb-kv slot-op"></div>
+    <div class="slot-extra"></div>
+    <details class="turb-raw">
+      <summary>Todos los tags de aguas arriba</summary>
+      <div class="techo-nota" style="margin-top:8px"></div>
+      <div class="raw-grid"></div>
+    </details>`;
+  const det = art.querySelector("details");
+  det.addEventListener("toggle", ()=>{
+    turb.abierto[id] = det.open;
+    if(det.open && !turb.crudo[id]) pollTurbinas();
+  });
+  return art;
+}
+
+/* Refresca la tabla de tags crudos sin tocar el DOM si las claves no
+   cambiaron: así el scroll y la selección sobreviven al sondeo. */
+function pintarCrudo(cont, tags){
+  if(!tags){ cont.textContent = "Cargando…"; cont.dataset.claves = ""; return; }
+  const claves = Object.keys(tags).sort();
+  const firma = claves.join(",");
+  if(cont.dataset.claves !== firma){
+    cont.dataset.claves = firma;
+    cont.innerHTML = claves.map(k =>
+      `<div><span>${esc(k)}</span><b></b></div>`).join("");
+  }
+  const nodos = cont.querySelectorAll("b");
+  claves.forEach((k, i)=>{ if(nodos[i]) nodos[i].textContent = tags[k]; });
+}
+
+function actualizarCard(art, d){
+  const op = d.operacion || {}, ex = d.extra || {};
+  art.classList.toggle("on", !!op.corriendo);
+  art.querySelector(".turb-head").innerHTML = headHTML(d);
+  art.querySelector(".tsvg-wrap").innerHTML = svgTurbina(d);
+  art.querySelector(".slot-techo").innerHTML =
+    d.tiene_modelo ? techoHTML(d) : sinModeloHTML(d);
+  art.querySelector(".slot-op").innerHTML =
+    TURB_CAMPOS.map(([k, n, u, nd]) => celdaKV(n, op[k], u, nd)).join("");
+
+  const extras = Object.keys(TURB_EXTRA)
+    .filter(k => ex[k] !== null && ex[k] !== undefined)
+    .map(k => celdaKV(TURB_EXTRA[k][0], ex[k], TURB_EXTRA[k][1], TURB_EXTRA[k][2]));
+  art.querySelector(".slot-extra").innerHTML = extras.length
+    ? `<div class="turb-sub">Otras magnitudes</div>
+       <div class="turb-kv">${extras.join("")}</div>` : "";
+
+  const crudo = turb.crudo[d.maquina];
+  art.querySelector("details summary").textContent =
+    `Todos los tags de aguas arriba${crudo ? ` (${Object.keys(crudo).length})` : ""}`;
+  art.querySelector("details .techo-nota").innerHTML =
+    `Valores <b>sin normalizar</b>, tal como los publica la usina. ${
+      d.maquina === "TG4"
+        ? "TG4 reporta en unidades imperiales: °F, psia, kVAr, volts."
+        : "TG3 reporta en unidades métricas."}`;
+  pintarCrudo(art.querySelector(".raw-grid"), crudo);
+}
+
+function renderTurbinas(){
+  const box = $("#turbList");
+  if(turb.error){
+    box.innerHTML = `<div class="turb-msg">
+      No se pudo consultar <code>${esc(TURB_API)}/</code>: ${esc(turb.error)}.<br>
+      ${state.mode === "demo"
+        ? "El tablero está en modo demostración: esta vista necesita el backend, y no se simulan turbinas para no mostrar un techo inventado."
+        : "Verificá que <code>cerg-web</code> esté activo y actualizado."}
+    </div>`;
+    box.dataset.maquinas = "";
+    $("#turbNote").textContent = "sin conexión";
+    return;
+  }
+  const regs = turb.maquinas.map(m => turb.datos[m.maquina]).filter(Boolean);
+  if(!regs.length){
+    box.innerHTML = `<div class="turb-msg">Esperando la primera lectura…</div>`;
+    box.dataset.maquinas = "";
+    return;
+  }
+
+  // Los esqueletos se crean una sola vez, y de nuevo solo si cambia el juego
+  // de máquinas (que en la práctica no cambia sin reiniciar el servicio).
+  const firma = regs.map(r => r.maquina).join(",");
+  if(box.dataset.maquinas !== firma){
+    box.dataset.maquinas = firma;
+    box.innerHTML = "";
+    regs.forEach(r => box.appendChild(turbShell(r.maquina)));
+  }
+
+  regs.forEach(r => {
+    const art = document.getElementById(`turb-${r.maquina}`);
+    if(!art) return;
+    if(r._error){
+      art.querySelector(".turb-head").innerHTML =
+        `<span class="tid">${esc(r.maquina)}</span>`;
+      art.querySelector(".tsvg-wrap").innerHTML =
+        `<div class="turb-msg">No se pudo leer: ${esc(r._error)}</div>`;
+      return;
+    }
+    actualizarCard(art, r);
+  });
+
+  const enMarcha = regs.filter(r => r.operacion && r.operacion.corriendo).length;
+  const conTecho = regs.filter(r => r.techo).length;
+  $("#turbNote").textContent =
+    `${enMarcha} de ${regs.length} en marcha · ${conTecho} con techo calculado`;
+}
+
+async function pollTurbinas(){
+  try{
+    if(!turb.cargado){
+      turb.maquinas = await fetchJSON(`${TURB_API}/`);
+      turb.cargado = true;
+    }
+    await Promise.all(turb.maquinas.map(async m => {
+      const id = m.maquina;
+      try{
+        turb.datos[id] = await fetchJSON(`${TURB_API}/${id}/actual`);
+      }catch(e){
+        turb.datos[id] = { maquina:id, _error:String(e.message || e) };
+      }
+      // El crudo son ~150 tags: se pide solo si la tabla está desplegada.
+      if(turb.abierto[id]){
+        try{
+          const c = await fetchJSON(`${TURB_API}/${id}/crudo`);
+          turb.crudo[id] = c.crudo || {};
+        }catch(e){ /* accesorio: no debe tumbar la vista */ }
+      }
+    }));
+    turb.error = null;
+  }catch(e){
+    turb.error = String(e.message || e);
+  }
+  renderTurbinas();
+}
+
+function startTurbPoll(){
+  stopTurbPoll();
+  pollTurbinas();
+  turb.timer = setInterval(pollTurbinas, CFG.interval || 5000);
+}
+function stopTurbPoll(){ if(turb.timer){ clearInterval(turb.timer); turb.timer = null; } }
+
+/* ---------------- Pestañas ---------------- */
+function setView(name){
+  const esTurb = name === "turbinas";
+  $("#viewPlanta").hidden = esTurb;
+  $("#viewTurbinas").hidden = !esTurb;
+  $("#tabPlanta").setAttribute("aria-selected", String(!esTurb));
+  $("#tabTurbinas").setAttribute("aria-selected", String(esTurb));
+  try{ localStorage.setItem("cdc_vista", name); }catch(e){}
+  // El sondeo de turbinas corre SOLO con la pestaña a la vista: no tiene
+  // sentido consultar cada 5 s algo que nadie está mirando.
+  if(esTurb) startTurbPoll(); else stopTurbPoll();
+  if(!esTurb) renderTrend();   // el canvas se dimensiona mal si estaba oculto
+}
+$("#tabPlanta").addEventListener("click", ()=>setView("planta"));
+$("#tabTurbinas").addEventListener("click", ()=>setView("turbinas"));
+
+/* Con la pestaña del navegador en segundo plano tampoco hace falta sondear. */
+document.addEventListener("visibilitychange", ()=>{
+  if(document.hidden) stopTurbPoll();
+  else if(!$("#viewTurbinas").hidden) startTurbPoll();
+});
+
 /* ---------------- Arranque ---------------- */
 initRangeSelector();
 bootstrap();
+let _vista = "planta";
+try{ _vista = localStorage.getItem("cdc_vista") || "planta"; }catch(e){}
+setView(_vista);
 </script>
 </body>
 </html>

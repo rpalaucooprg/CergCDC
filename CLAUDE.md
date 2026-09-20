@@ -249,6 +249,29 @@ ajuste su modelo.
 - **Sin presión vigente** (más de `CDC_PRESION_VIGENCIA_H` horas) el techo **no
   se calcula**: se devuelve `techo: null` con `motivo`. No se inventa.
 
+### Vista de turbinas en el tablero
+
+El dashboard tiene dos pestañas: **Planta** (todo lo anterior) y **Turbinas**.
+Puntos del front que conviene no deshacer:
+
+- **Sondeo, no SSE.** La vista consulta `/api/v1/turbinas/<maq>/actual` cada
+  `CFG.interval` y **solo mientras la pestaña está visible** (además se corta si
+  la pestaña del navegador pasa a segundo plano). No tiene sentido consultar
+  cada 5 s algo que nadie mira.
+- **Las tarjetas se actualizan en el lugar, no se reconstruyen.** `turbShell()`
+  arma el esqueleto una vez y `actualizarCard()` refresca los valores. Si se
+  volviera a `innerHTML` en cada sondeo, al operador se le perdería el scroll de
+  la tabla de tags y cualquier texto seleccionado, cada 5 segundos.
+- **El esquema de la máquina es un corte funcional**, no decoración: cada valor
+  se dibuja donde realmente se mide (T2 en la admisión, NGG en el compresor,
+  T54/T48 entre la turbina GG y la de potencia, NPT en la turbina libre). El
+  degradado frío→caliente usa `gradientUnits="userSpaceOnUse"` a lo largo de
+  toda la máquina; con el default se reinicia en cada polígono y se ve rayado.
+- **Sin techo se dice, no se dibuja.** Si falta un insumo, el bloque muestra el
+  `motivo` en vez de un número. TG4 muestra por qué no tiene modelo.
+- **Los tags crudos van en su propio desplegable**, avisando que están sin
+  normalizar y que TG4 usa unidades imperiales. Se piden solo si está abierto.
+
 ## Base de datos
 
 - `current_snapshot` — fila única (JSONB) con el último snapshot. El poller la
@@ -334,14 +357,14 @@ algo similar reaparece, acá está el diagnóstico:
   con `motivo: "sin presión vigente"`. Probar en el server:
   `curl -s -m 15 "https://aviationweather.gov/api/data/metar?ids=SAWE&format=json"`
   y `curl -s -m 15 "$CDC_TURB_BASE/api/tg3"`.
-- **Dejarlo correr un día antes de tocar SSE y frontend.** Con eso se acumulan
-  muestras y se puede comparar contra la página standalone: si las dos dan el
-  mismo techo, la integración está bien.
-- **SSE:** agregar un canal para turbinas al listener existente y que el cliente
-  haga fetch de `/actual` al recibirlo. Hoy NO se emite `pg_notify` para
-  turbinas: no hay nadie escuchando y sería código muerto.
-- **Frontend:** cuando `/actual` dé datos estables, la página standalone deja de
-  calcular y solo muestra. Ahí los coeficientes dejan de vivir en el HTML.
+- **Comparar contra la página standalone.** Con un día de muestras acumuladas,
+  si las dos dan el mismo techo la integración está bien. Recién ahí se puede
+  jubilar la standalone: sus coeficientes viven en el HTML y recalibrar implica
+  editarla a mano.
+- **SSE:** la vista de turbinas **sondea** (`GET /actual` cada 5 s, solo con la
+  pestaña visible), no usa SSE. Para pasarla a SSE hay que emitir `pg_notify` en
+  `db.turb_write` y agregar el canal al listener. Hoy NO se emite: no hay nadie
+  escuchando y sería código muerto.
 - **Recalibrar con datos propios.** `scada.tg3` (MySQL) ya guarda todos los tags
   cada 5 s desde hace tiempo, y el METAR de SAWE es archivable hacia atrás.
   Cruzarlos da un dataset mucho mayor que los diez días actuales, con rango

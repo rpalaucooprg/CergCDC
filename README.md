@@ -81,6 +81,11 @@ cerg-cdc/
 Ningún endpoint consulta ScadaVision ni la API de la usina. Todo sale de
 PostgreSQL.
 
+> **Mapa completo de la API en [`docs/API.md`](docs/API.md)**: forma exacta de
+> cada respuesta, parámetros y límites, códigos de error, ejemplos, y las
+> trampas que conviene conocer antes de consumirla (unidades imperiales de TG4,
+> techo en `null`, época del relé, ausencia de CORS).
+
 ## Base de datos
 
 - `current_snapshot` — fila única con el último snapshot (JSONB). El poller la

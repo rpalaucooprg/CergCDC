@@ -117,6 +117,12 @@ otras aplicaciones, su contrato también hay que cuidarlo.
 **Ningún endpoint consulta ScadaVision ni la API de la usina.** Todo sale de
 PostgreSQL.
 
+El **mapa completo de la API** —forma exacta de cada respuesta, parámetros,
+límites, errores y trampas— está en `docs/API.md`. Es la referencia para quien
+escriba aplicaciones que la consuman; si cambiás un endpoint, actualizalo ahí.
+Dato que suele hacer falta: **el servidor no envía cabeceras CORS**, así que una
+app web de otro origen no puede consumir esta API desde el navegador.
+
 ### Monitor de conexiones
 
 `GET /api/connections` lista los clientes SSE conectados en tiempo real (IP,

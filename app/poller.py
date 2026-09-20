@@ -5,6 +5,12 @@ Bucle: consulta /api/protection y /api/genprotection cada CDC_POLL_INTERVAL
 segundos, normaliza con app.normalize, persiste (snapshot + muestras crudas +
 eventos de alarma) y ejecuta NOTIFY para que el web empuje por SSE.
 
+En la misma vuelta lee la API de la usina (/api/tg3, /api/tg4), que es un
+servidor distinto de ScadaVision, y persiste los datos de funcionamiento de las
+turbinas junto con el techo de potencia. Va acá y no en el web por la misma
+razón que el resto: un solo proceso consultando aguas arriba, sin importar
+cuántos workers de Gunicorn haya.
+
 Corre como servicio systemd independiente del web (cerg-poller.service).
 Así, aunque el web tenga varios workers de Gunicorn, hay UN solo poller.
 """
@@ -65,6 +71,50 @@ def one_cycle(client: httpx.Client) -> None:
     log.info(msg)
 
 
+# Último estado de degradación informado por máquina. Solo para no repetir la
+# misma línea cada 5 s: el detalle de cada vuelta va a DEBUG.
+_turb_degradado: dict[str, bool] = {}
+
+
+def ciclo_turbinas(ingesta) -> None:
+    for reg in ingesta.leer_todas():
+        db.turb_write(reg)
+        _log_turbina(reg)
+
+
+def _log_turbina(reg: dict) -> None:
+    maq = reg["maquina"]
+    mw = (reg.get("operacion") or {}).get("mw")
+    techo = reg.get("techo") or {}
+    detalle = f"{maq} · {mw if mw is not None else '?'} MW"
+    if techo:
+        detalle += f" · techo {techo['techo_mw']} MW ({techo['limita']})"
+    elif not reg.get("tiene_modelo"):
+        detalle += " · sin modelo de techo"
+
+    degradado = bool(reg.get("degradado"))
+    if _turb_degradado.get(maq) != degradado:
+        _turb_degradado[maq] = degradado
+        if degradado:
+            log.warning("%s · DEGRADADO: %s", detalle, reg.get("motivo"))
+        else:
+            log.info("%s · datos normales", detalle)
+    else:
+        log.debug(detalle)
+
+
+def _crear_ingesta():
+    """Ingesta de turbinas, o None si está deshabilitada o no se puede armar."""
+    if not config.TURB_ENABLED:
+        log.info("ingesta de turbinas deshabilitada (CDC_TURB_ENABLED)")
+        return None
+    from .turbinas.ingesta import Ingesta, crear_servicio_presion
+
+    ingesta = Ingesta(crear_servicio_presion())
+    log.info("ingesta de turbinas activa contra %s", config.TURB_BASE)
+    return ingesta
+
+
 def main() -> int:
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
@@ -80,23 +130,39 @@ def main() -> int:
         return 1
 
     backoff = config.POLL_INTERVAL
-    with httpx.Client(headers={"Cache-Control": "no-store"}) as client:
-        while _running:
-            start = time.monotonic()
-            try:
-                one_cycle(client)
-                backoff = config.POLL_INTERVAL  # reset tras éxito
-            except Exception as e:  # noqa: BLE001
-                log.warning("fallo de ciclo: %s", e)
-                backoff = min(backoff * 1.5, config.POLL_MAX_BACKOFF)
+    ingesta = _crear_ingesta()
+    vuelta = 0
+    try:
+        with httpx.Client(headers={"Cache-Control": "no-store"}) as client:
+            while _running:
+                start = time.monotonic()
+                try:
+                    one_cycle(client)
+                    backoff = config.POLL_INTERVAL  # reset tras éxito
+                except Exception as e:  # noqa: BLE001
+                    log.warning("fallo de ciclo: %s", e)
+                    backoff = min(backoff * 1.5, config.POLL_MAX_BACKOFF)
 
-            elapsed = time.monotonic() - start
-            sleep_for = max(0.0, backoff - elapsed)
-            # Duerme en tramos cortos para responder rápido a SIGTERM.
-            while _running and sleep_for > 0:
-                chunk = min(0.5, sleep_for)
-                time.sleep(chunk)
-                sleep_for -= chunk
+                # Aparte del ciclo del SCADA y con su propio manejo de error:
+                # que la usina no responda no debe frenar la adquisición del
+                # SCADA, ni disparar el backoff de aquel.
+                if ingesta is not None and vuelta % config.TURB_EVERY == 0:
+                    try:
+                        ciclo_turbinas(ingesta)
+                    except Exception:  # noqa: BLE001
+                        log.exception("fallo de ciclo de turbinas")
+                vuelta += 1
+
+                elapsed = time.monotonic() - start
+                sleep_for = max(0.0, backoff - elapsed)
+                # Duerme en tramos cortos para responder rápido a SIGTERM.
+                while _running and sleep_for > 0:
+                    chunk = min(0.5, sleep_for)
+                    time.sleep(chunk)
+                    sleep_for -= chunk
+    finally:
+        if ingesta is not None:
+            ingesta.cerrar()
 
     log.info("poller detenido limpiamente")
     return 0

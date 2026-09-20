@@ -23,6 +23,13 @@ def _float(name: str, default: float) -> float:
         return default
 
 
+def _bool(name: str, default: bool) -> bool:
+    v = os.environ.get(name)
+    if v is None or v == "":
+        return default
+    return v.strip().lower() in ("1", "true", "yes", "si", "sí", "on")
+
+
 # --- SCADA ---
 SCADA_BASE = os.environ.get("CDC_SCADA_BASE", "https://scadavision.cooprg.net").rstrip("/")
 SCADA_TIMEOUT = _float("CDC_SCADA_TIMEOUT", 8.0)
@@ -60,6 +67,28 @@ TREND_MAX_RANGE = _int("CDC_TREND_MAX_RANGE", 7 * 24 * 3600)
 TREND_MAX_POINTS = _int("CDC_TREND_MAX_POINTS", 600)
 # Cada cuánto el SSE manda un keepalive si no hubo snapshot (segundos).
 SSE_KEEPALIVE = _float("CDC_SSE_KEEPALIVE", 20.0)
+
+# --- Turbinas (API de la usina: /api/tg3, /api/tg4) ---
+# Servidor propio de la usina, distinto de ScadaVision. Su contrato NO se toca:
+# lo consumen sistemas legacy. CergCDC es un cliente más.
+TURB_ENABLED = _bool("CDC_TURB_ENABLED", True)
+TURB_BASE = os.environ.get("CDC_TURB_BASE", "http://179.62.127.28:5000").rstrip("/")
+TURB_TIMEOUT = _float("CDC_TURB_TIMEOUT", 4.0)
+# Cada cuántos ciclos del poller se leen las turbinas. Aguas arriba el .whg se
+# refresca cada 5 s: con POLL_INTERVAL=5 no tiene sentido leer más seguido.
+TURB_EVERY = max(1, _int("CDC_TURB_EVERY", 1))
+# Objetivo de T54 para el techo de TG3. Es POLÍTICA del CDC (cuidar vida de
+# partes calientes), no consigna del control: el limitador real está más arriba.
+# Por eso es configurable y no una constante.
+TURB_OBJETIVO_T54 = _float("CDC_TURB_OBJETIVO_T54", 815.0)
+# Ventana máxima que acepta el histórico de turbinas (segundos).
+TURB_MAX_RANGE = _int("CDC_TURB_MAX_RANGE", 7 * 24 * 3600)
+
+# --- Presión barométrica (insumo del modelo de techo) ---
+PRESION_ICAO = os.environ.get("CDC_PRESION_ICAO", "SAWE")
+PRESION_REFRESCO_MIN = _int("CDC_PRESION_REFRESCO_MIN", 20)
+# Más vieja que esto y el techo no se calcula: se informa degradado.
+PRESION_VIGENCIA_H = _int("CDC_PRESION_VIGENCIA_H", 3)
 
 # --- Monitor de conexiones ---
 # Contraseña para ver el monitor de conexiones (GET /api/connections). Si queda

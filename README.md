@@ -66,7 +66,20 @@ cerg-cdc/
 | GET | `/api/stream` | SSE: empuja cada snapshot nuevo |
 | GET | `/healthz` | Chequeo de salud (verifica la base) |
 
-Ningún endpoint consulta ScadaVision. Todo sale de PostgreSQL.
+### API v1 de turbinas
+
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| GET | `/api/v1/turbinas/` | Máquinas conocidas y cuáles tienen modelo de techo |
+| GET | `/api/v1/turbinas/presion` | Presión de estación vigente (fuente, edad, vigencia) |
+| GET | `/api/v1/turbinas/<maq>/actual` | Última lectura: operación en SI + techo + diagnóstico |
+| GET | `/api/v1/turbinas/<maq>/crudo` | Tags de la usina tal cual |
+| GET | `/api/v1/turbinas/<maq>/techo` | Solo el techo de potencia |
+| GET | `/api/v1/turbinas/<maq>/historico?range=SEG` | Histórico curado, con downsampling |
+| GET | `/api/v1/turbinas/<maq>/simular?t2=&p=` | Techo para condiciones arbitrarias |
+
+Ningún endpoint consulta ScadaVision ni la API de la usina. Todo sale de
+PostgreSQL.
 
 ## Base de datos
 
@@ -77,9 +90,42 @@ Ningún endpoint consulta ScadaVision. Todo sale de PostgreSQL.
 - `alarm_event` / `alarm_state` — eventos de alarma; se registra **solo cuando
   cambia** el estado (activa/reconocida), no una fila por ciclo.
 
+Esquema `turbinas` (fuente distinta: la API de la usina, no ScadaVision):
+
+- `turbinas.presion` — histórico de presión de estación (METAR de SAWE).
+- `turbinas.estado` — una fila por máquina con la última lectura completa.
+- `turbinas.lectura` — histórico curado, una fila por máquina por ciclo.
+- `turbinas.tope_ngg` — vista para recalibrar y vigilar degradación del compresor.
+
 > **Retención:** por ahora se guarda **todo crudo**. A ~5 s/ciclo, `feeder_sample`
 > crece ~450k filas/día. Postgres lo maneja por meses; cuando haga falta, ver el
 > bloque NOTA en `sql/schema.sql` (particionado, downsampling o TimescaleDB).
+
+## Turbinas: datos de funcionamiento y techo de potencia
+
+El poller lee además `/api/tg3` y `/api/tg4` del servidor de la usina y publica
+los datos de funcionamiento de las dos máquinas, más el **techo de potencia** de
+TG3: cuánta potencia activa puede entregar antes de entrar en control, sea por
+temperatura (T54) o por velocidad del generador de gas (NGG).
+
+Tres cosas que conviene saber antes de consumir esta API:
+
+- **Las unidades se normalizan.** TG3 reporta en métrico y TG4 en imperial
+  (°F, psia, kVAr). `/actual` devuelve SI y con las mismas claves para las dos
+  máquinas; `/crudo` devuelve los tags sin tocar, con sus unidades originales.
+- **TG4 no devuelve techo.** Es una LM2500+ de 29 MW y no comparte ningún
+  coeficiente con TG3 — ni el tope de NGG. `/TG4/techo` responde 404 en vez de
+  estimar con coeficientes de otra máquina.
+- **El techo puede venir en `null`.** Si la presión barométrica está vieja o los
+  tags de la usina quedaron congelados, se informa `degradado: true` y un
+  `motivo` en vez de calcular sobre datos muertos.
+
+El objetivo de T54 (815 °C) es **política del CDC**, no consigna del control:
+se ajusta con `CDC_TURB_OBJETIVO_T54` sin tocar código.
+
+Requiere **salida HTTPS del contenedor** hacia `aviationweather.gov` (METAR de
+SAWE) para la presión; sin ella el techo queda degradado. Ver
+`deploy/cerg-cdc.env.example` para el resto de las variables.
 
 ## Desarrollo local
 

@@ -6,6 +6,9 @@ pública) y levanta un SCADA falso en localhost. Ejercita:
   fetch -> build_snapshot -> write_samples/sync_alarms/write_snapshot
         -> read_snapshot (/api/state) -> read_trend (/api/trend)
 
+Y, sobre respuestas guardadas de la API de la usina:
+  procesar (normalización + techo) -> _turb_fila (aplanado a columnas)
+
 La lógica SQL específica de Postgres (LISTEN/NOTIFY, to_timestamp) se valida
 aparte; acá se valida el FLUJO y la forma de los datos.
 """
@@ -200,5 +203,132 @@ def run():
     print("\n*** TODAS LAS ASERCIONES PASARON ***")
 
 
+# ======================================================================
+# Turbinas: normalización, techo y aplanado a columnas.
+#
+# Respuestas guardadas de la API de la usina (subconjunto real: los tags
+# mapeados). TG3 viene en métrico y TG4 en IMPERIAL — esa diferencia es
+# justamente lo que estas aserciones cuidan.
+# ======================================================================
+RAW_TG3 = {
+    "GMWT": 15.1, "GMVAR": 7.1, "GMVA": 16.71, "GFP": 0.905, "GFREC": 50.02,
+    "TE1815": 6, "T54": 722, "SE1801": 9107, "SE1802": 3003,
+    "GENV_AB": 13.41, "GENA_A": 714, "PT1804": 14.614, "HUM": 45.7,
+    "TE1123": 75, "VREFT": 10050,
+}
+RAW_TG4 = {
+    "MW": 19.43084, "Q": 3401, "F": 50.0405, "T2SEL": 45.28725,
+    "T48SEL": 1338.846, "NGGSEL": 9346.279, "NPTSEL": 3003.706,
+    "VAB": 13450.37, "IA": 844, "T3SEL": 788.2249, "PS3SEL": 263.4788,
+    "P2SEL": 14.50957, "VSVSEL": 0, "PGASSEL": 556.0082, "WFGASDMD": 7731.42,
+}
+
+
+def run_turbinas():
+    from app.db import _turb_fila
+    from app.turbinas.ingesta import Ingesta, procesar
+    from app.turbinas.maquinas import CAMPOS_OPERACION, TG3, TG4
+    from app.turbinas.modelo import TG3 as MODELO_TG3
+    from app.turbinas.presion import Presion
+
+    ahora = datetime.now(timezone.utc)
+    p_ok = Presion(1010.6, ahora - timedelta(minutes=20), "metar", "METAR SAWE Q1013")
+    p_vieja = Presion(1010.6, ahora - timedelta(hours=5), "metar")
+
+    print("\n=== Modelo de techo: valores de referencia del ajuste ===")
+    t = MODELO_TG3.techo(7.0, 998.4)
+    assert round(t.mw, 3) == 18.862, t.mw
+    assert t.limita == "NGG" and t.empate, (t.limita, t.empate)
+    assert round(MODELO_TG3.t2_de_cruce(998.4), 2) == 8.26
+    print(f"  OK: techo {t.mw:.3f} MW, limita {t.limita}, empate {t.empate}, cruce 8,26 C")
+
+    print("\n=== TG3: normalizacion y techo ===")
+    r3 = procesar(TG3, RAW_TG3, p_ok)
+    op3 = r3["operacion"]
+    assert op3["mw"] == 15.1 and op3["t_admision_c"] == 6.0 and op3["t_escape_c"] == 722.0
+    assert op3["corriendo"] is True
+    assert r3["tiene_modelo"] is True and not r3["degradado"]
+    assert r3["techo"]["techo_mw"] == 19.058, r3["techo"]
+    assert r3["techo"]["limita"] == "NGG"
+    # T2=6 C esta por debajo del cruce, asi que manda NGG: si esto se invierte,
+    # o cambio un coeficiente o se rompio la seleccion de limitador.
+    assert r3["diagnostico"]["t2_cruce_c"] > op3["t_admision_c"]
+    print(f"  OK: {op3['mw']} MW, techo {r3['techo']['techo_mw']} MW "
+          f"({r3['techo']['limita']}), margen {r3['diagnostico']['margen_mw']} MW")
+
+    print("\n=== TG4: conversion de unidades imperiales ===")
+    r4 = procesar(TG4, RAW_TG4, p_ok)
+    op4 = r4["operacion"]
+    # 45,29 F = 7,4 C. Sin convertir, 45 parece una admision plausible en C y
+    # no lo es: este assert es el que evita servir ese numero.
+    assert op4["t_admision_c"] == 7.4, op4["t_admision_c"]
+    assert op4["t_escape_c"] == 726.0, op4["t_escape_c"]
+    assert op4["mvar"] == 3.401, op4["mvar"]          # Q llega en kVAr
+    assert op4["kv"] == 13.45, op4["kv"]              # VAB llega en volts
+    # MVA y fp no existen como tag en TG4: se derivan de mw/mvar.
+    assert op4["mva"] == 19.726 and op4["fp"] == 0.985, (op4["mva"], op4["fp"])
+    assert r4["extra"]["t_descarga_comp_c"] == 420.1
+    assert r4["extra"]["ps3_bar"] == 18.17
+    # P2 es la presion DESPUES de los filtros: debe leer por debajo de la de
+    # estacion. Esa diferencia es el indicador de filtros sucios.
+    assert r4["extra"]["p_admision_hpa"] < p_ok.hpa
+    print(f"  OK: T2 {op4['t_admision_c']} C (45,29 F), T48 {op4['t_escape_c']} C "
+          f"(1338,8 F), caida en admision "
+          f"{p_ok.hpa - r4['extra']['p_admision_hpa']:.1f} hPa")
+
+    print("\n=== TG4 no inventa techo ===")
+    assert r4["tiene_modelo"] is False
+    assert r4["techo"] is None and r4["diagnostico"] is None
+    print("  OK: sin modelo calibrado -> techo null (no se copian coeficientes de TG3)")
+
+    print("\n=== Forma uniforme entre maquinas ===")
+    for k in CAMPOS_OPERACION:
+        assert k in op3 and k in op4, k
+    assert list(op3)[:len(CAMPOS_OPERACION)] == list(CAMPOS_OPERACION)
+    assert list(op4)[:len(CAMPOS_OPERACION)] == list(CAMPOS_OPERACION)
+    print(f"  OK: {len(CAMPOS_OPERACION)} campos comunes, mismo orden en TG3 y TG4")
+
+    print("\n=== Degradado sin presion vigente ===")
+    r_vieja = procesar(TG3, RAW_TG3, p_vieja)
+    assert r_vieja["degradado"] and r_vieja["techo"] is None
+    assert r_vieja["motivo"] == "sin presión vigente", r_vieja["motivo"]
+    r_sin = procesar(TG3, RAW_TG3, None)
+    assert r_sin["degradado"] and r_sin["techo"] is None and r_sin["presion"] is None
+    # NGG maximo solo depende de T2: se informa aunque no haya presion.
+    assert r_sin["diagnostico"]["ngg_max_rpm"] > 0
+    print(f"  OK: presion de 5 h -> degradado, techo null ({r_vieja['motivo']})")
+
+    print("\n=== Deteccion de tags congelados ===")
+    ing = Ingesta.__new__(Ingesta)      # sin abrir cliente HTTP
+    ing._firma, ing._repeticiones = {}, {}
+    vistos = [ing._congelado(TG3, RAW_TG3) for _ in range(8)]
+    assert vistos[:6] == [False] * 6, vistos
+    assert vistos[6] and vistos[7], vistos
+    assert ing._congelado(TG3, dict(RAW_TG3, GMWT=15.2)) is False
+    print(f"  OK: congelado tras 7 lecturas identicas, se limpia al cambiar GMWT")
+
+    print("\n=== Aplanado a columnas de turbinas.lectura ===")
+    # El INSERT se arma a partir de _TURB_COLS y se alimenta de _turb_fila: si
+    # los dos juegos se desalinean, psycopg falla recien en produccion con un
+    # parametro faltante. Que se note aca.
+    from app.db import _TURB_COLS
+    assert set(_turb_fila(procesar(TG3, RAW_TG3, p_ok))) == set(_TURB_COLS), (
+        set(_TURB_COLS) ^ set(_turb_fila(procesar(TG3, RAW_TG3, p_ok))))
+    fila = _turb_fila(r3)
+    assert fila["maquina"] == "TG3" and fila["mw"] == 15.1
+    assert fila["techo_mw"] == 19.058 and fila["limita"] == "NGG"
+    assert fila["p_estacion_hpa"] == 1010.6 and fila["p_fuente"] == "metar"
+    assert fila["modelo"] == MODELO_TG3.version
+    assert fila["fuera_de_rango"] is None and fila["degradado"] is False
+    fila4 = _turb_fila(r4)
+    assert fila4["techo_mw"] is None and fila4["modelo"] is None
+    assert fila4["t_escape_c"] == 726.0
+    print(f"  OK: TG3 -> techo {fila['techo_mw']} modelo {fila['modelo']}; "
+          f"TG4 -> techo None, t_escape {fila4['t_escape_c']} C")
+
+    print("\n*** TURBINAS: TODAS LAS ASERCIONES PASARON ***")
+
+
 if __name__ == "__main__":
     run()
+    run_turbinas()

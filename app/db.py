@@ -329,6 +329,188 @@ def read_connections(stale_seconds: int) -> list[dict[str, Any]]:
     return out
 
 
+# ------------------------------------------------------------------
+# Turbinas (TG3/TG4): presión, estado actual e histórico curado
+# ------------------------------------------------------------------
+_TURB_COLS = (
+    "ts", "maquina", "mw", "mvar", "mva", "fp", "hz", "t_admision_c",
+    "t_escape_c", "ngg_rpm", "npt_rpm", "kv", "amp", "corriendo",
+    "p_estacion_hpa", "p_fuente", "p_observada", "t_escape_eq_c", "desvio_c",
+    "mw_t54", "mw_ngg", "techo_mw", "limita", "empate", "margen_mw",
+    "ngg_max_rpm", "fuera_de_rango", "degradado", "motivo", "modelo",
+)
+
+
+def _turb_fila(reg: dict[str, Any]) -> dict[str, Any]:
+    """Aplana el registro enriquecido a las columnas de turbinas.lectura."""
+    op = reg.get("operacion") or {}
+    pr = reg.get("presion") or {}
+    te = reg.get("techo") or {}
+    dg = reg.get("diagnostico") or {}
+    fila = {
+        "ts": reg["ts"],
+        "maquina": reg["maquina"],
+        "p_estacion_hpa": pr.get("p_estacion_hpa"),
+        "p_fuente": pr.get("p_fuente"),
+        "p_observada": pr.get("p_observada"),
+        "t_escape_eq_c": dg.get("t_escape_equilibrio_c"),
+        "desvio_c": dg.get("desvio_c"),
+        "margen_mw": dg.get("margen_mw"),
+        "ngg_max_rpm": dg.get("ngg_max_rpm"),
+        "mw_t54": te.get("mw_t54"),
+        "mw_ngg": te.get("mw_ngg"),
+        "techo_mw": te.get("techo_mw"),
+        "limita": te.get("limita"),
+        "empate": te.get("empate"),
+        "fuera_de_rango": ",".join(te.get("fuera_de_rango") or []) or None,
+        "degradado": bool(reg.get("degradado")),
+        "motivo": reg.get("motivo"),
+        "modelo": te.get("modelo"),
+    }
+    for k in ("mw", "mvar", "mva", "fp", "hz", "t_admision_c", "t_escape_c",
+              "ngg_rpm", "npt_rpm", "kv", "amp", "corriendo"):
+        fila[k] = op.get(k)
+    return fila
+
+
+def turb_write(reg: dict[str, Any]) -> None:
+    """Reescribe el estado actual de la máquina e inserta la muestra curada.
+
+    El crudo de aguas arriba va solo en `estado` (una fila por máquina que se
+    pisa); en el histórico van las columnas, que es lo que sirve para recalibrar.
+    """
+    cols = ", ".join(_TURB_COLS)
+    marcas = ", ".join(f"%({c})s" for c in _TURB_COLS)
+    with get_pool().connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO turbinas.estado (maquina, ts, payload, updated_at)
+            VALUES (%s, %s, %s, now())
+            ON CONFLICT (maquina) DO UPDATE
+              SET ts = EXCLUDED.ts,
+                  payload = EXCLUDED.payload,
+                  updated_at = now()
+            """,
+            (reg["maquina"], reg["ts"], json.dumps(reg)),
+        )
+        conn.execute(
+            f"INSERT INTO turbinas.lectura ({cols}) VALUES ({marcas}) "
+            "ON CONFLICT (ts, maquina) DO NOTHING",
+            _turb_fila(reg),
+        )
+        conn.commit()
+
+
+def turb_read_estado(maquina: str) -> dict[str, Any] | None:
+    with get_pool().connection() as conn:
+        row = conn.execute(
+            "SELECT payload FROM turbinas.estado WHERE maquina = %s", (maquina,)
+        ).fetchone()
+    if not row:
+        return None
+    payload = row["payload"]
+    return payload if isinstance(payload, dict) else json.loads(payload)
+
+
+def turb_read_historico(maquina: str, range_seconds: int,
+                        max_points: int) -> dict[str, Any]:
+    """Histórico curado de una máquina, con el mismo downsampling que el trend.
+
+    El techo se agrega con min() además de avg(): para decidir cuánto cargar,
+    el número útil de un bucket es el más bajo, no el promedio.
+    """
+    since = datetime.now(timezone.utc).timestamp() - range_seconds
+    bucket = max(1, int(range_seconds / max_points))
+
+    sql = """
+        SELECT
+          to_timestamp(floor(extract(epoch FROM ts) / %(bucket)s) * %(bucket)s) AS bucket_ts,
+          avg(mw)             AS mw,
+          avg(mvar)           AS mvar,
+          avg(t_admision_c)   AS t_admision_c,
+          avg(t_escape_c)     AS t_escape_c,
+          avg(ngg_rpm)        AS ngg_rpm,
+          avg(p_estacion_hpa) AS p_estacion_hpa,
+          avg(techo_mw)       AS techo_mw,
+          min(techo_mw)       AS techo_min_mw,
+          avg(margen_mw)      AS margen_mw,
+          bool_or(degradado)  AS degradado,
+          mode() WITHIN GROUP (ORDER BY limita) AS limita
+        FROM turbinas.lectura
+        WHERE maquina = %(maq)s AND ts >= to_timestamp(%(since)s)
+        GROUP BY bucket_ts
+        ORDER BY bucket_ts ASC
+    """
+    with get_pool().connection() as conn:
+        rows = conn.execute(
+            sql, {"bucket": bucket, "since": since, "maq": maquina}
+        ).fetchall()
+
+    times: list[str] = []
+    claves = ("mw", "mvar", "t_admision_c", "t_escape_c", "ngg_rpm",
+              "p_estacion_hpa", "techo_mw", "techo_min_mw", "margen_mw",
+              "degradado", "limita")
+    series: dict[str, list] = {k: [] for k in claves}
+    for r in rows:
+        times.append(r["bucket_ts"].isoformat())
+        for k in claves:
+            v = r[k]
+            series[k].append(round(v, 3) if isinstance(v, float) else v)
+
+    return {"maquina": maquina, "ts": times, "series": series,
+            "bucket_seconds": bucket, "n": len(times)}
+
+
+def _turb_presion_row() -> dict[str, Any] | None:
+    with get_pool().connection() as conn:
+        return conn.execute(
+            """
+            SELECT p_estacion_hpa, observada, fuente, crudo
+            FROM turbinas.presion ORDER BY observada DESC LIMIT 1
+            """
+        ).fetchone()
+
+
+def turb_presion_ultima():
+    """Última presión persistida, para el arranque en frío del ServicioPresion.
+
+    La fuente se marca "base" a propósito: al arrancar todavía no se fue a la
+    red, y quien mire el dato tiene que poder distinguir eso de una observación
+    recién traída. `turb_presion_actual()` sí informa la fuente original.
+    """
+    from .turbinas.presion import Presion
+
+    row = _turb_presion_row()
+    if not row:
+        return None
+    return Presion(float(row["p_estacion_hpa"]), row["observada"], "base", row["crudo"])
+
+
+def turb_presion_guardar(p) -> None:
+    with get_pool().connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO turbinas.presion (observada, p_estacion_hpa, fuente, crudo)
+            VALUES (%s, %s, %s, %s)
+            ON CONFLICT (observada, fuente) DO NOTHING
+            """,
+            (p.observada, p.hpa, p.fuente, p.crudo),
+        )
+        conn.commit()
+
+
+def turb_presion_actual() -> dict[str, Any] | None:
+    """Presión vigente para exponer por API: lectura de base, sin red."""
+    from .turbinas.presion import Presion
+
+    row = _turb_presion_row()
+    if not row:
+        return None
+    p = Presion(float(row["p_estacion_hpa"]), row["observada"],
+                row["fuente"], row["crudo"])
+    return {**p.como_dict(), "p_crudo": p.crudo}
+
+
 def read_recent_alarms(limit: int = 50) -> list[dict[str, Any]]:
     with get_pool().connection() as conn:
         rows = conn.execute(

@@ -11,6 +11,7 @@ Sirve el tablero y expone:
   GET /api/stream       -> SSE: empuja cada snapshot nuevo (LISTEN/NOTIFY)
   GET /api/connections  -> monitor de conexiones SSE (protegido por contraseña)
   GET /healthz          -> chequeo de salud
+  GET /api/v1/turbinas/ -> datos de funcionamiento de TG3/TG4 y techo (blueprint)
 
 Ningún endpoint consulta ScadaVision: todo sale de PostgreSQL, que llena el
 poller. Con esto, N navegadores = 0 consultas extra al SCADA.
@@ -27,9 +28,11 @@ import psycopg
 from flask import Flask, Response, jsonify, request, send_from_directory, stream_with_context
 
 from . import celdas, config, db
+from .turbinas.api_v1 import bp as bp_turbinas
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__, static_folder=os.path.join(_HERE, "static"))
+app.register_blueprint(bp_turbinas)
 
 
 @app.route("/")

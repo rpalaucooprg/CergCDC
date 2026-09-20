@@ -41,7 +41,12 @@ la base.
 
 - **`cerg-poller.service`** — único proceso que habla con el SCADA. Bucle cada
   5 s: consulta `/api/protection` y `/api/genprotection`, normaliza, persiste
-  (snapshot + muestras crudas + eventos de alarma) y hace `pg_notify`.
+  (snapshot + muestras crudas + eventos de alarma) y hace `pg_notify`. En la
+  misma vuelta lee la **API de la usina** (`/api/tg3`, `/api/tg4`), que es un
+  servidor distinto, y persiste los datos de funcionamiento de las turbinas y
+  el techo de potencia de TG3 (ver *Turbinas*). Ese bloque tiene su propio
+  manejo de error: si la usina no responde, no frena la adquisición del SCADA
+  ni dispara su backoff.
 - **`cerg-web.service`** — Gunicorn con worker **gevent**, sirve el HTML y
   mantiene las conexiones SSE. Nunca toca el SCADA.
 
@@ -66,6 +71,12 @@ app/
   celdas.json    # AUXILIAR editable: Id -> {tipo, nombre de línea}
   poller.py      # servicio: SCADA -> normaliza -> persiste -> pg_notify
   web.py         # Flask: /, /api/state, /api/celdas, /api/trend, /api/alarms, /api/stream, /api/connections, /healthz
+  turbinas/      # TG3/TG4: datos de funcionamiento y techo de potencia
+    modelo.py    # modelos de techo (coeficientes + matematica). PURO, sin I/O
+    maquinas.py  # mapeo de tags de la usina -> campos en SI (DATOS, como celdas.json)
+    presion.py   # METAR de SAWE -> Open-Meteo -> base. Reloj propio (~20 min)
+    ingesta.py   # lee la usina, detecta congelado, normaliza, calcula techo
+    api_v1.py    # blueprint Flask /api/v1/turbinas/
   templates/index.html  # dashboard (SSE + modo demo)
 sql/schema.sql   # esquema PostgreSQL (histórico crudo)
 deploy/          # systemd units, env example, install.sh, lxc-bootstrap.sh, nginx (referencia)
@@ -88,7 +99,23 @@ README.md
 | `GET /api/connections` | Monitor de conexiones SSE en tiempo real (protegido por contraseña) |
 | `GET /healthz` | Chequeo de salud |
 
-**Ningún endpoint consulta ScadaVision.** Todo sale de PostgreSQL.
+### API v1 de turbinas (`app/turbinas/api_v1.py`)
+
+Espacio de nombres **versionado desde el día uno**: ahora que CergCDC le sirve a
+otras aplicaciones, su contrato también hay que cuidarlo.
+
+| Ruta | Descripción |
+|------|-------------|
+| `GET /api/v1/turbinas/` | Máquinas conocidas y cuáles tienen modelo de techo |
+| `GET /api/v1/turbinas/presion` | Presión de estación vigente (fuente, edad, vigencia) |
+| `GET /api/v1/turbinas/<maq>/actual` | Última lectura: operación en SI + techo + diagnóstico |
+| `GET /api/v1/turbinas/<maq>/crudo` | Tags de la usina TAL CUAL (TG4 en imperial) |
+| `GET /api/v1/turbinas/<maq>/techo` | Solo el techo, para apps que no quieren el resto |
+| `GET /api/v1/turbinas/<maq>/historico?range=SEG` | Histórico curado, con downsampling |
+| `GET /api/v1/turbinas/<maq>/simular?t2=&p=` | Techo para condiciones arbitrarias (planeamiento) |
+
+**Ningún endpoint consulta ScadaVision ni la API de la usina.** Todo sale de
+PostgreSQL.
 
 ### Monitor de conexiones
 
@@ -137,6 +164,91 @@ estaba en el front. Puntos clave:
   de línea, no una falla real. `norm_gen` detecta esta discrepancia
   (`tiMismatch`) y el front la marca con un badge de advertencia.
 
+## Dominio: turbinas TG3/TG4 y techo de potencia (crítico)
+
+Fuente **distinta** del SCADA: el servidor de la usina (`CDC_TURB_BASE`,
+`/api/tg3` y `/api/tg4`). Solo existen esos dos endpoints — TG1 y TG2 son Fiat,
+otra arquitectura, y dan 404.
+
+- **NO tocar `/api/tg3` ni `/api/tg4`.** Hay sistemas legacy que los consumen.
+  Agregarles campos parece inocuo hasta que aparece el parser estricto. CergCDC
+  es un cliente más: lee, enriquece, persiste y sirve un espacio propio.
+- **Las dos máquinas hablan idiomas distintos.** TG3 (LM2500) reporta en
+  **métrico** (`GMWT` MW, `T54` °C, `TE1815` °C). TG4 (LM2500+ de 29 MW)
+  reporta en **imperial** (`T2SEL` 45,3 °F = 7,4 °C; `T48SEL` 1338 °F = 726 °C;
+  `PS3SEL` psia; `Q` en kVAr; `VAB` en volts). Servir esos números sin convertir
+  es una trampa: 45 parece una admisión plausible en °C y no lo es. El mapeo
+  está en `maquinas.py` y es **dato editable**, no lógica.
+- **Forma uniforme:** `operacion` trae el mismo juego de claves en SI para las
+  dos máquinas (null donde una no mide), `extra` lo específico de cada una, y
+  `crudo` la respuesta de aguas arriba sin tocar. TG4 no publica MVA ni fp: se
+  derivan de MW/MVAr.
+
+### Techo de potencia de TG3
+
+Qué potencia activa puede entregar TG3 antes de entrar en control. Dos límites,
+y cuál manda depende del clima:
+
+- **T54 = 815 °C** — NO es consigna del control, es **política del CDC** para
+  cuidar vida de partes calientes (el limitador real está más arriba: se
+  observaron 827 °C sostenidos). Por eso vive en `CDC_TURB_OBJETIVO_T54` y
+  **no se hardcodea**.
+- **NGG máximo** — este sí es límite duro del Woodward:
+  `10050 · min(1, √θ)`. No es una tabla empírica sino esa fórmula, que reproduce
+  los 26 puntos de `T_NGGMAX` con menos de 0,01 rpm.
+
+Con aire frío manda NGG; con aire cálido, T54. El cruce cae entre 7 y 9 °C de T2
+según la presión, y como la media de T2 en Río Grande rondó 7,2 °C, **NGG manda
+más de la mitad del tiempo**.
+
+Insumos: solo **T2** (`TE1815`) y **presión de estación** (QNH de SAWE − 2,4).
+MW/T54/NGG son solo diagnóstico — la potencia no entra al cálculo del techo.
+
+Puntos que costaron descubrir y no hay que deshacer:
+
+- **El término cuadrático en MW es imprescindible.** Un modelo lineal subestima
+  ~9,7 °C a 18,75 MW. Era la causa de que el predictivo anterior "se quedara
+  corto". La corrección de +11,5 °C por rampa del modelo viejo estaba tapando
+  esta curvatura faltante: con el cuadrático, el efecto de rampa desaparece.
+- **La humedad NO va en el modelo.** Con presión adentro su aporte desaparece;
+  estaba actuando de proxy de la presión (los sistemas de baja traen aire húmedo).
+- **No meter PS3 como variable del modelo térmico.** Rompe la inversión: PS3
+  depende de la potencia, y para predecir la potencia máxima haría falta saber
+  PS3 a esa potencia futura.
+- **La banda del modelo (±0,15 MW) NO es la reserva operativa.** En modo
+  isócrono la máquina fluctúa 0,70 MW pico a pico en la mediana y hasta 1,40 MW
+  en el percentil 95. La reserva la manda el swing, no el ajuste.
+- **`VREFT` devuelve 10050 constante** y no refleja la consigna programada (que
+  está entre 9750 y 9960 rpm en el rango de Río Grande). No usar ese tag:
+  recalcular con el schedule.
+- **`TE1815` lee ~3,6 °C por encima** del ambiente de planta y ~4,5 °C por
+  encima del aeropuerto. Como es un offset constante lo absorbe `c0`; si alguna
+  vez se corrige el sensor, hay que reajustar `c0`.
+- **`QNH_A_ESTACION_HPA = 2.4`** es la convención con la que se calibraron los
+  coeficientes. Cambiarla desplaza el modelo por una constante y obliga a
+  reajustar `c0`. Por eso NO es configurable por entorno.
+- **Rangos de validez:** MW 12,9–19,3 · T2 −2 a 16 °C · P 988–1027 hPa. Fuera de
+  ahí extrapola y con el cuadrático el error crece rápido; se informa en
+  `fuera_de_rango`.
+
+### TG4 no tiene techo, a propósito
+
+TG4 es una LM2500+ de 29 MW: **misma estructura, ningún coeficiente en común** —
+ni siquiera el 10050 del schedule. `/api/v1/turbinas/TG4/techo` devuelve **404**
+con la explicación. Es preferible no dar un número a dar uno inventado. Se
+guarda igual su histórico curado, que es el dataset que hará falta el día que se
+ajuste su modelo.
+
+### Calidad del dato
+
+- **Tags congelados:** la API de la usina no devuelve timestamp. Si ScadaVision
+  se cuelga, el `.whg` deja de actualizarse y la API sigue respondiendo 200 con
+  el último valor bueno. `ingesta._congelado()` mira los tags de `Maquina.vivos`
+  (que tienen ruido natural en el último dígito): 7 lecturas idénticas seguidas
+  = tag pegado → `degradado`.
+- **Sin presión vigente** (más de `CDC_PRESION_VIGENCIA_H` horas) el techo **no
+  se calcula**: se devuelve `techo: null` con `motivo`. No se inventa.
+
 ## Base de datos
 
 - `current_snapshot` — fila única (JSONB) con el último snapshot. El poller la
@@ -145,6 +257,23 @@ estaba en el front. Puntos clave:
 - `feeder_sample` — una fila por celda por ciclo.
 - `alarm_event` / `alarm_state` — eventos de alarma; se registra SOLO cuando
   cambia el estado (activa/reconocida), no una fila por ciclo.
+
+Esquema `turbinas` (fuente distinta, por eso no se mezcla con `gen_sample`):
+
+- `turbinas.presion` — histórico de presión de estación (METAR/Open-Meteo).
+- `turbinas.estado` — una fila por máquina, reescrita cada ciclo, con el
+  registro enriquecido completo **incluido el crudo**. De ahí salen `/actual` y
+  `/crudo` sin re-derivar nada.
+- `turbinas.lectura` — histórico curado, una fila por máquina por ciclo (~35k
+  filas/día entre las dos). **El crudo NO va acá**: son ~3 kB por lectura, que a
+  5 s serían ~1,5 GB/mes. Lo que sirve para recalibrar son los insumos, y esos
+  van como columnas — incluida `p_estacion_hpa`, que es justamente lo que le
+  falta al histórico de `scada.tg3` (MySQL) para ser reajustable por sí solo.
+  Nombres genéricos a propósito: `t_escape_c` es T54 en TG3 y T48 en TG4.
+- `turbinas.tope_ngg` — vista de las muestras pegadas a la consigna de NGG. La
+  media de `mw_corregida` es la constante `k_ngg` (19,414 en TG3); si se corre
+  más de 1 %, hay ensuciamiento de compresor o VSV mal calados. Es una consulta
+  SQL, no un proyecto.
 
 **Retención:** por ahora se guarda TODO crudo (decisión tomada). A ~5 s/ciclo,
 `feeder_sample` crece ~450k filas/día. Postgres lo maneja por meses. Cuando haga
@@ -197,6 +326,38 @@ algo similar reaparece, acá está el diagnóstico:
 - **Histórico viejo con spikes:** las muestras espurias guardadas antes del filtro
   del pie de máquina siguen en `gen_sample`. El front no las dibuja (corta la
   línea en <=0.05 MW), pero si se quiere limpiar de verdad, correr un UPDATE.
+
+### Turbinas (backend y API ya hechos; falta lo de arriba)
+
+- **Verificar salida a internet del contenedor.** El techo depende del METAR y
+  el LXC está detrás de IPFire. Si no hay salida HTTPS, todo queda `degradado`
+  con `motivo: "sin presión vigente"`. Probar en el server:
+  `curl -s -m 15 "https://aviationweather.gov/api/data/metar?ids=SAWE&format=json"`
+  y `curl -s -m 15 "$CDC_TURB_BASE/api/tg3"`.
+- **Dejarlo correr un día antes de tocar SSE y frontend.** Con eso se acumulan
+  muestras y se puede comparar contra la página standalone: si las dos dan el
+  mismo techo, la integración está bien.
+- **SSE:** agregar un canal para turbinas al listener existente y que el cliente
+  haga fetch de `/actual` al recibirlo. Hoy NO se emite `pg_notify` para
+  turbinas: no hay nadie escuchando y sería código muerto.
+- **Frontend:** cuando `/actual` dé datos estables, la página standalone deja de
+  calcular y solo muestra. Ahí los coeficientes dejan de vivir en el HTML.
+- **Recalibrar con datos propios.** `scada.tg3` (MySQL) ya guarda todos los tags
+  cada 5 s desde hace tiempo, y el METAR de SAWE es archivable hacia atrás.
+  Cruzarlos da un dataset mucho mayor que los diez días actuales, con rango
+  estacional completo. Es la mejora de mayor impacto pendiente.
+- **Consigna de despacho.** Hoy se muestra el techo instantáneo. En modo
+  isócrono el operador necesita qué potencia **media** tomar para que los picos
+  no crucen el objetivo: `consigna = techo − (pico a pico)/2`, con la
+  fluctuación realmente observada en los últimos 10–15 min, no una supuesta.
+- **Pregunta abierta al CDC:** ¿el objetivo de 815 °C aplica al pico o al
+  promedio? Los datos sugieren que al pico (máximo 827 °C, apenas 61 minutos por
+  encima de 815 en 231 horas), pero falta confirmarlo.
+- **Caída de presión en admisión:** el límite de NGG pierde 0,019 MW por hPa, o
+  sea 0,19 MW cada 10 mbar de filtros sucios. En TG4 ya se ve:
+  `extra.p_admision_hpa` (de `P2SEL`) contra la presión de estación del METAR dio
+  ~10 hPa de caída en la primera prueba. TG3 no tiene un tag equivalente
+  confirmado (`PT1804` es PS3 y su unidad no está verificada).
 
 ## Flujo de trabajo
 

@@ -462,11 +462,22 @@ def turb_read_historico(maquina: str, range_seconds: int,
 
 
 def _turb_presion_row() -> dict[str, Any] | None:
+    """Última presión ADOPTADA por el servicio.
+
+    Se ordena por `insertada` (cuándo se guardó), no por `observada`: esa
+    columna mezcla dos relojes distintos. En un METAR es la hora real de la
+    observación —horaria, puede tener casi una hora— y en Open-Meteo es la hora
+    del fetch, siempre "ahora". Ordenando por `observada`, una fila vieja de
+    Open-Meteo se cuela por encima de un METAR que el poller sí está usando, y
+    el endpoint informa una fuente distinta de la que alimentó el modelo.
+    Se guarda una fila solo cuando cambia el valor adoptado, así que la última
+    insertada es exactamente la que el servicio tiene en memoria.
+    """
     with get_pool().connection() as conn:
         return conn.execute(
             """
             SELECT p_estacion_hpa, observada, fuente, crudo
-            FROM turbinas.presion ORDER BY observada DESC LIMIT 1
+            FROM turbinas.presion ORDER BY insertada DESC LIMIT 1
             """
         ).fetchone()
 

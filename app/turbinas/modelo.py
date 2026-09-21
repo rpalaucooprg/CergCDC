@@ -9,7 +9,7 @@ entrada en MODELOS, no escribir un módulo nuevo.
 
 Dos límites distintos pueden frenar la potencia, y cuál manda depende del clima:
 
-- **T54 objetivo** — NO es consigna del control, es política del CDC para cuidar
+- **T54 objetivo** — NO es consigna del control, es política de Generacion para cuidar
   vida de partes calientes (el limitador real de la máquina está más arriba; se
   observaron 827 °C sostenidos). Por eso es parámetro, no constante.
 - **NGG máximo** — este sí es límite duro del control Woodward.
@@ -219,7 +219,7 @@ TG3 = ModeloTurbina(
         "Termico: 45.232 muestras estacionarias 06-15/09/2026 con QNH horario de "
         "SAWE; validacion dejando un dia afuera en MW>17,5: sesgo -0,04 C, RMSE "
         "2,23 C. Velocidad: 670 muestras en el tope de NGG, dispersion 0,083 MW "
-        "en potencia corregida. El objetivo de 815 C es politica del CDC, no "
+        "en potencia corregida. El objetivo de 815 C es margen seguro de Generación , no "
         "consigna del control. Banda +-0,15 MW (2 sigma), pero en modo isocrono "
         "la maquina fluctua 0,70 MW pico a pico en la mediana: la reserva la "
         "manda el swing, no el ajuste."

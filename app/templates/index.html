@@ -276,7 +276,7 @@ tbody tr.fd-clickable{cursor:pointer}
 tbody tr.flash{animation:flashrow 1.6s ease}
 @keyframes flashrow{0%{background:rgba(91,200,245,.22)} 100%{background:transparent}}
 td.cell-id{font-weight:600; white-space:normal}
-td .cell-name{font-weight:400; color:var(--muted); font-size:var(--fs-xs)}
+td .cell-name{font-weight:400; color:var(--muted); font-size:var(--fs-xs); margin-left:.45em}
 .loadbar{
   position:relative; width:clamp(36px, 6vw, 150px); height:6px; background:var(--line-soft);
   border-radius:3px; display:inline-block; vertical-align:middle; margin-right:8px;
@@ -403,8 +403,9 @@ canvas#fdChart{width:100%; height:220px; display:block; cursor:crosshair}
 @media (max-width:1279px){
   .tabs{order:4; flex-basis:100%}
 }
-/* La franja de KPI se comparte entre pestañas; el Resumen trae la suya, grande. */
-body[data-vista="resumen"] #kpis{display:none}
+/* La franja de KPI se comparte entre pestañas; el Resumen trae la suya,
+   grande, y en Turbinas no aporta (habla de la planta, no de las máquinas). */
+body[data-vista="resumen"] #kpis, body[data-vista="turbinas"] #kpis{display:none}
 
 /* ---------- Resumen ---------- */
 .rs-kpis{
@@ -454,11 +455,13 @@ table.alm-hist td{vertical-align:top}
 /* Esquema de la máquina */
 .tsvg-wrap{overflow-x:auto; margin:6px 0 14px}
 .tsvg{display:block; width:100%; height:auto}
-.tsvg .lbl{fill:var(--muted); font-family:var(--font-body); font-size:var(--fs-xs);
+/* Textos del esquema en px del dibujo (unidades del viewBox), NO en rem: el
+   SVG ya escala con su ancho, y en rem escalaría dos veces. */
+.tsvg .lbl{fill:var(--muted); font-family:var(--font-body); font-size:11px;
   letter-spacing:.12em; text-transform:uppercase}
-.tsvg .val{fill:var(--text); font-family:var(--font-mono); font-size:var(--fs-sm); font-weight:600}
-.tsvg .unit{fill:var(--muted); font-family:var(--font-mono); font-size:var(--fs-xs)}
-.tsvg .part{fill:var(--muted); font-family:var(--font-body); font-size:var(--fs-xs);
+.tsvg .val{fill:var(--text); font-family:var(--font-mono); font-size:16px; font-weight:600}
+.tsvg .unit{fill:var(--muted); font-family:var(--font-mono); font-size:11px}
+.tsvg .part{fill:var(--muted); font-family:var(--font-body); font-size:11px;
   letter-spacing:.07em; text-transform:uppercase}
 .tsvg .lead{stroke:var(--line); stroke-width:1; stroke-dasharray:2 2}
 .tsvg.off{opacity:.42}
@@ -532,6 +535,79 @@ footer{
   max-width:2400px; margin:0 auto; padding:10px var(--pad-x) 30px;
   color:var(--faint); font-size:var(--fs-xs); display:flex; gap:14px; flex-wrap:wrap;
 }
+/* =====================================================================
+   Modo pantalla: desde 1100×600 en horizontal, la página ocupa EXACTAMENTE
+   la ventana y cada pestaña reparte su alto, sin scroll de página. Es el
+   diseño para el televisor y para un monitor del CDC; en ventanas chicas y
+   en teléfono sigue siendo una página que se desplaza, como antes.
+   Si algo no entrara, la vista se desplaza por dentro (overflow:auto) en vez
+   de cortar contenido.
+   ===================================================================== */
+@media (min-width:1100px) and (min-height:600px) and (orientation:landscape){
+  body{height:100vh; height:100dvh; display:flex; flex-direction:column; overflow:hidden}
+  header, .banner{flex:none}
+  .banner.show{margin-bottom:4px}
+  main{flex:1 1 auto; min-height:0; width:100%; display:flex; flex-direction:column;
+    padding-top:clamp(8px, 1.4vh, 20px); padding-bottom:clamp(8px, 1.4vh, 20px)}
+  footer{display:none}
+  section{margin-bottom:0}
+  .sec-head{margin-bottom:clamp(6px, 1vh, 12px)}
+
+  /* KPI compartidas: una franja baja, que deja el alto para la pestaña */
+  .kpis{flex:none; margin-bottom:clamp(8px, 1.4vh, 18px); gap:10px}
+  .kpis .kpi{padding:.55rem .9rem}
+  .kpis .kpi .val{font-size:var(--fs-xl); margin-top:1px}
+  .kpis .kpi .sub{margin-top:0}
+
+  .view{flex:1 1 auto; min-height:0; overflow:auto}
+  .view:not([hidden]){display:flex; flex-direction:column; gap:clamp(8px, 1.4vh, 18px)}
+
+  /* Paneles que crecen: ocupan el alto que sobra en su pestaña */
+  .grow{flex:1 1 auto; min-height:0; display:flex; flex-direction:column}
+  .grow > .panel{flex:1 1 auto; min-height:0; display:flex; flex-direction:column}
+  .trend-panel canvas.trend-cv{flex:1 1 auto; height:0; min-height:100px}
+
+  /* Resumen */
+  .rs-kpis, .rs-gens{margin-bottom:0}
+  .rs-kpi .val{font-size:clamp(2rem, 4.2vh, 3.6rem)}
+  .rs-gen .pw{font-size:clamp(1.9rem, 4vh, 3.4rem)}
+
+  /* Unifilar: el diagrama se ajusta al alto Y al ancho disponibles */
+  #viewUnifilar .diagram-wrap{flex:1 1 auto; min-height:0; overflow:hidden}
+  #viewUnifilar .diagram-wrap svg{width:100%; height:100%}
+
+  /* Distribución: las 22 celdas en una pantalla; la tabla se desplaza por
+     dentro si la ventana es muy baja */
+  #viewDistribucion .tbl-wrap{overflow:auto}
+  #viewDistribucion tbody td{padding-top:clamp(2px, .42vh, 8px); padding-bottom:clamp(2px, .42vh, 8px)}
+  #viewDistribucion thead th{position:sticky; top:0; background:var(--panel); z-index:1}
+
+  /* Alarmas: el historial se desplaza dentro de su panel */
+  #viewAlarmas .tbl-wrap{overflow:auto}
+  #viewAlarmas thead th{position:sticky; top:0; background:var(--panel); z-index:1}
+
+  /* Generación: tarjetas compactas para dejarle alto a la tendencia */
+  .gen-card{padding:.7rem .9rem}
+  .gen-card .pw{font-size:clamp(1.7rem, 3.6vh, 2.7rem)}
+  .gen-card .meterbar{margin:6px 0 8px}
+  .gen-card .kv{gap:1px 14px}
+  .gen-card .flags{margin-top:6px}
+
+  /* Turbinas: cifras del techo en 4 columnas (dos filas justas para las 8)
+     y márgenes más cortos entre bloques */
+  .techo-nums{grid-template-columns:repeat(4, 1fr)}
+  .tsvg-wrap{margin:2px 0 8px}
+  .techo{margin-bottom:10px}
+  .turb-sub{margin:10px 0 6px}
+  details.turb-raw{margin-top:10px; padding-top:8px}
+}
+/* Turbinas: las dos máquinas lado a lado cuando hay ancho para que el esquema
+   se lea; por debajo, una debajo de la otra (y la pestaña se desplaza). */
+@media (min-width:1600px) and (min-height:600px) and (orientation:landscape){
+  #turbList{display:grid; gap:clamp(10px, 1.2vw, 20px); align-items:start; grid-template-columns:1fr 1fr}
+  #turbList .turb-card{margin-bottom:0}
+}
+
 /* En pantallas angostas el unifilar, la tabla y el esquema de turbina NO se
    achican hasta lo ilegible: conservan un ancho mínimo y se desplazan de
    costado dentro de su panel. */
@@ -651,7 +727,7 @@ footer{
 
   <div class="rs-gens" id="rsGens"></div>
 
-  <section class="rs-trend" aria-labelledby="hRsTrend">
+  <section class="rs-trend grow" aria-labelledby="hRsTrend">
     <div class="sec-head">
       <h2 id="hRsTrend">Tendencia de generación</h2>
       <div class="rule"></div>
@@ -681,7 +757,7 @@ footer{
 
 <div class="view" id="viewUnifilar" role="tabpanel" aria-labelledby="tabUnifilar" hidden>
   <!-- Unifilar -->
-  <section aria-labelledby="hUnifilar">
+  <section class="grow" aria-labelledby="hUnifilar">
     <div class="sec-head">
       <h2 id="hUnifilar">Unifilar de barras 13,2 kV</h2>
       <div class="rule"></div>
@@ -717,7 +793,7 @@ footer{
   </section>
 
   <!-- Tendencia de generación -->
-  <section aria-labelledby="hBal">
+  <section class="grow" aria-labelledby="hBal">
     <div class="sec-head">
       <h2 id="hBal">Tendencia de generación</h2>
       <div class="rule"></div>
@@ -738,7 +814,7 @@ footer{
 
 <div class="view" id="viewDistribucion" role="tabpanel" aria-labelledby="tabDistribucion" hidden>
   <!-- Distribución -->
-  <section aria-labelledby="hDist">
+  <section class="grow" aria-labelledby="hDist">
     <div class="sec-head">
       <h2 id="hDist" class="tag-dist">Distribución — celdas de MT</h2>
       <div class="rule"></div>
@@ -789,7 +865,7 @@ footer{
   </section>
 
   <!-- Historial: cambios de estado registrados por el poller (GET /api/alarms) -->
-  <section aria-labelledby="hAlmHist">
+  <section class="grow" aria-labelledby="hAlmHist">
     <div class="sec-head">
       <h2 id="hAlmHist">Historial de eventos</h2>
       <div class="rule"></div>
@@ -1373,7 +1449,7 @@ function renderDiagram(){
   const coupler = state.feeders.find(f=>f.kind==="acople");
   const gens = state.gens;
 
-  const W = 1240, H = 398;
+  const W = 1240, H = 430;
   /* Barra A más cerca de los alimentadores (abajo) · Barra B más cerca de los generadores (arriba) */
   const yA = 246, yB = 196;
   const topY = Math.min(yA, yB), bottomY = Math.max(yA, yB);
@@ -1400,16 +1476,16 @@ function renderDiagram(){
     grp.appendChild(el("path", {
       d:`M ${x-11} 56 q 5.5 -9 11 0 q 5.5 9 11 0`,
       fill:"none", stroke:color, "stroke-width":1.8 }));
-    const lbl = el("text", { x, y:24, "text-anchor":"middle", "font-size":15,
+    const lbl = el("text", { x, y:24, "text-anchor":"middle", "font-size":18,
       "font-family":"var(--font-display)", "font-weight":700, fill:"var(--text)",
       "letter-spacing":".05em" });
     lbl.appendChild(txt(g.id)); grp.appendChild(lbl);
-    const pv = el("text", { x, y:104, "text-anchor":"middle", "font-size":"11.5px",
+    const pv = el("text", { x, y:104, "text-anchor":"middle", "font-size":"15px",
       "font-family":"var(--font-mono)", fill: g.running ? "var(--gen)" : "var(--faint)",
       "paint-order":"stroke", stroke:"var(--bg)", "stroke-width":"4px" });
     pv.appendChild(txt(g.running ? `${fmtMW(g.pMW)} MW` : "—")); grp.appendChild(pv);
     if(g.name){
-      const gnm = el("text", { x, y:118, "text-anchor":"middle", "font-size":8.5,
+      const gnm = el("text", { x, y:121, "text-anchor":"middle", "font-size":12.5,
         "font-family":"var(--font-body)", fill:"var(--muted)" });
       gnm.appendChild(txt(truncName(g.name))); grp.appendChild(gnm);
     }
@@ -1428,10 +1504,10 @@ function renderDiagram(){
   /* --- Barras --- */
   svg.appendChild(el("path", { d:`M ${busX1} ${yA} H ${busX2}`, stroke:"var(--text)", "stroke-width":4, "stroke-linecap":"round", opacity:.92 }));
   svg.appendChild(el("path", { d:`M ${busX1} ${yB} H ${busX2}`, stroke:"var(--text)", "stroke-width":4, "stroke-linecap":"round", opacity:.92 }));
-  const lA = el("text", { x:busX1+2, y: yA===topY ? yA-10 : yA+20, "font-size":12,
+  const lA = el("text", { x:busX1+2, y: yA===topY ? yA-10 : yA+22, "font-size":14,
     "font-family":"var(--font-display)", "font-weight":600, fill:"var(--muted)", "letter-spacing":".08em" });
   lA.appendChild(txt("BARRA A")); svg.appendChild(lA);
-  const lB = el("text", { x:busX1+2, y: yB===topY ? yB-10 : yB+20, "font-size":12,
+  const lB = el("text", { x:busX1+2, y: yB===topY ? yB-10 : yB+22, "font-size":14,
     "font-family":"var(--font-display)", "font-weight":600, fill:"var(--muted)", "letter-spacing":".08em" });
   lB.appendChild(txt("BARRA B")); svg.appendChild(lB);
 
@@ -1445,7 +1521,7 @@ function renderDiagram(){
       fill:"none", stroke:color, "stroke-width":2.4,
       "stroke-dasharray": coupler.closed ? "none":"4 4" }));
     grp.appendChild(breakerSq(x, (yA+yB)/2, coupler.closed ? "closed" : "open", "var(--text)"));
-    const t = el("text", { x:x+14, y:(yA+yB)/2+4, "font-size":11,
+    const t = el("text", { x:x+14, y:(yA+yB)/2+5, "font-size":13,
       "font-family":"var(--font-mono)", fill:"var(--muted)" });
     t.appendChild(txt("AC")); grp.appendChild(t);
     grp.addEventListener("click", ()=>openFeederDetail("AC"));
@@ -1490,32 +1566,35 @@ function renderDiagram(){
     grp.appendChild(breakerSq(x, 296, mode, alarmed ? "var(--bad)" : baseColor));
     if(f.grounded) grp.appendChild(groundSym(x, 330, "var(--bad)"));
     /* etiqueta: Id (mono) + nombre de línea (truncado, nombre completo en el
-       tooltip <title>) + potencia */
-    const lb = el("text", { x, y:349, "text-anchor":"middle", "font-size":11.5,
+       tooltip <title>) + potencia. Los nombres van en dos renglones
+       alternados (celdas pares arriba, impares abajo): con una letra legible
+       no entran uno al lado del otro en el paso entre celdas. */
+    const lb = el("text", { x, y:351, "text-anchor":"middle", "font-size":14,
       class: "bay-label" + (f.out ? " dim" : ""),
       "font-family":"var(--font-mono)", "font-weight":600 });
     lb.appendChild(txt(f.id)); grp.appendChild(lb);
     if(f.name){
-      const nm = el("text", { x, y:361, "text-anchor":"middle", "font-size":8.5,
+      const nm = el("text", { x, y: i % 2 ? 384 : 368, "text-anchor":"middle", "font-size":12.5,
         class: "bay-name" + (f.out ? " dim" : ""),
         "font-family":"var(--font-body)", fill:"var(--muted)" });
       nm.appendChild(txt(truncName(f.name))); grp.appendChild(nm);
     }
     /* Potencia: destacada (grande, negrita, con halo) para lectura de un vistazo */
     const pOn = f.closed && f.p > 0.01;
-    const pv = el("text", { x, y: f.name ? 376 : 367, "text-anchor":"middle",
-      "font-size": pOn ? 14 : 11, "font-weight": 700,
+    const yP = f.name ? 405 : 372;
+    const pv = el("text", { x, y: yP, "text-anchor":"middle",
+      "font-size": pOn ? 17 : 13, "font-weight": 700,
       "font-family":"var(--font-mono)", fill: pOn ? color : "var(--faint)",
       "paint-order":"stroke", stroke:"var(--bg)", "stroke-width":"4px" });
     pv.appendChild(txt(pOn ? nf1.format(f.p) : "—")); grp.appendChild(pv);
     if(pOn){
-      const un = el("text", { x, y: (f.name ? 376 : 367) + 9, "text-anchor":"middle",
-        "font-size":7, "font-family":"var(--font-mono)", fill:"var(--muted)" });
+      const un = el("text", { x, y: yP + 13, "text-anchor":"middle",
+        "font-size":12.5, "font-family":"var(--font-mono)", fill:"var(--muted)" });
       un.appendChild(txt("MW")); grp.appendChild(un);
     }
     /* punto de alarma, más visible si hay alguna sin reconocer */
     if(f.alarmsActiveCount){
-      grp.appendChild(el("circle", { cx:x+19, cy:348, r: alarmed ? 4.2 : 3.5,
+      grp.appendChild(el("circle", { cx:x+21, cy:346, r: alarmed ? 4.6 : 3.8,
         fill:"var(--bad)", class:"alarm-dot" }));
     }
     grp.addEventListener("click", ()=>openFeederDetail(f.id));
@@ -1775,7 +1854,7 @@ function renderTable(){
     const kindTag = f.kind==="aux" ? ` <span class="badge" style="color:var(--aux); border-color:var(--aux)">SSAA</span>`
                   : f.kind==="acople" ? ` <span class="badge">acople</span>` : "";
     tr.innerHTML = `
-      <td class="cell-id">${f.id}${f.name ? `<br><span class="cell-name">${f.name}</span>` : ""}${kindTag}</td>
+      <td class="cell-id">${f.id}${f.name ? `<span class="cell-name">${f.name}</span>` : ""}${kindTag}</td>
       <td>${busTxt}</td>
       <td>${stateCellHTML(f)}</td>
       <td>${nf0.format(f.imax)} A</td>
@@ -1924,7 +2003,7 @@ async function cargarAlmHist(){
         { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit", second:"2-digit", hourCycle:"h23" }) : "—";
       return `<tr>
         <td>${hora}</td>
-        <td class="cell-id">${esc(e.cell)}${nm ? `<br><span class="cell-name">${esc(nm)}</span>` : ""}</td>
+        <td class="cell-id">${esc(e.cell)}${nm ? `<span class="cell-name">${esc(nm)}</span>` : ""}</td>
         <td>${esc(e.eventBit)}</td>
         <td>${e.active ? `<span class="alm-chip">se activó</span>` : "se normalizó"}</td>
         <td>${e.ack ? "sí" : "no"}</td>
@@ -2418,7 +2497,7 @@ function svgTurbina(d){
   };
 
   return `
-  <svg class="tsvg${on ? "" : " off"}" viewBox="0 0 880 268" role="img"
+  <svg class="tsvg${on ? "" : " off"}" viewBox="0 0 880 274" role="img"
        aria-label="Esquema de ${esc(d.maquina)} con los valores medidos en cada etapa">
     <defs>
       <!-- userSpaceOnUse: un solo degradado frío→caliente a lo largo de TODA la
@@ -2432,7 +2511,7 @@ function svgTurbina(d){
       </linearGradient>
     </defs>
 
-    ${arriba.map(c => callout(c, 16, 32)).join("")}
+    ${arriba.map(c => callout(c, 14, 34)).join("")}
 
     <g stroke="var(--faint)" fill="url(#${g})" stroke-width="1.2" color="var(--faint)">
       <polygon points="24,60 100,76 100,156 24,172"/>
@@ -2458,12 +2537,12 @@ function svgTurbina(d){
           fill="${on ? "var(--gen)" : "var(--faint)"}">G</text>
 
     ${partes.map(([x, t]) =>
-      `<text class="part" x="${x}" y="212" text-anchor="middle">${esc(t)}</text>`).join("")}
+      `<text class="part" x="${x}" y="214" text-anchor="middle">${esc(t)}</text>`).join("")}
 
-    ${abajo.map(c => callout(c, 230, 248)).join("")}
+    ${abajo.map(c => callout(c, 234, 256)).join("")}
 
-    <text class="lbl" x="800" y="230" text-anchor="middle">Potencia activa</text>
-    <text class="val" x="800" y="250" text-anchor="middle" font-size="17">${
+    <text class="lbl" x="800" y="234" text-anchor="middle">Potencia activa</text>
+    <text class="val" x="800" y="258" text-anchor="middle" style="font-size:21px">${
       tv(op.mw, 2)} <tspan class="unit">MW</tspan></text>
   </svg>`;
 }
@@ -2551,19 +2630,16 @@ function techoHTML(d){
   </div>`;
 }
 
-/* ---------- Valores de operación ---------- */
+/* ---------- Valores de operación ----------
+   Solo los eléctricos: potencia activa, T2, T escape, NGG y NPT ya están en
+   el esquema, cada uno donde se mide, y repetirlos acá duplicaba la tarjeta. */
 const TURB_CAMPOS = [
-  ["mw", "Potencia activa", "MW", 2],
   ["mvar", "Reactiva", "MVAr", 2],
   ["mva", "Aparente", "MVA", 2],
   ["fp", "Factor de potencia", "", 3],
   ["hz", "Frecuencia", "Hz", 2],
   ["kv", "Tensión", "kV", 2],
-  ["amp", "Corriente", "A", 0],
-  ["t_admision_c", "Admisión T2", "°C", 1],
-  ["t_escape_c", "T escape", "°C", 1],
-  ["ngg_rpm", "NGG", "rpm", 0],
-  ["npt_rpm", "NPT", "rpm", 0]
+  ["amp", "Corriente", "A", 0]
 ];
 const TURB_EXTRA = {
   t_descarga_comp_c: ["Descarga compresor", "°C", 1],
@@ -2616,7 +2692,7 @@ function turbShell(id){
     <div class="turb-head"></div>
     <div class="tsvg-wrap"></div>
     <div class="slot-techo"></div>
-    <div class="turb-sub">Operación</div>
+    <div class="turb-sub">Operación eléctrica</div>
     <div class="turb-kv slot-op"></div>
     <div class="slot-extra"></div>
     <details class="turb-raw">

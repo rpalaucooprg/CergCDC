@@ -29,9 +29,22 @@
   --font-display:"Saira Condensed", "Arial Narrow", system-ui, sans-serif;
   --font-body:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono:"IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  /* Tipografía: TODO tamaño de letra sale de esta escala, en rem, y el rem
+     crece con la pantalla (html{font-size}). Así un monitor Full HD no queda
+     con letra de notebook, y el modo TV agranda todo cambiando un solo valor. */
+  --fs-xs:.79rem;    /* rótulos: badges, leyendas, encabezados de tabla */
+  --fs-sm:.9rem;     /* notas y valores secundarios */
+  --fs-md:1rem;      /* texto base y tablas */
+  --fs-lg:1.36rem;   /* títulos de sección */
+  --fs-xl:1.6rem;    /* id de máquina, marca */
+  --fs-2xl:1.9rem;   /* valores de KPI */
+  --fs-3xl:2.7rem;   /* potencia de cada generador */
+  --pad-x:clamp(14px, 1.6vw, 40px);   /* margen lateral de la página */
 }
 *{box-sizing:border-box; margin:0; padding:0}
-html{scroll-behavior:smooth}
+/* 14 px hasta ~1400 de ancho (como antes), ~16 px en Full HD, tope 19 px. */
+html{scroll-behavior:smooth; font-size:clamp(14px, .5vw + .6vh, 19px)}
 @media (prefers-reduced-motion: reduce){
   html{scroll-behavior:auto}
   *{transition:none !important; animation:none !important}
@@ -40,7 +53,7 @@ body{
   background:var(--bg);
   color:var(--text);
   font-family:var(--font-body);
-  font-size:14px;
+  font-size:var(--fs-md);
   line-height:1.45;
   min-height:100vh;
   background-image:
@@ -59,7 +72,7 @@ header{
   border-bottom:1px solid var(--line);
 }
 .hd-inner{
-  max-width:1360px; margin:0 auto; padding:10px 20px;
+  max-width:2400px; margin:0 auto; padding:10px var(--pad-x);
   display:flex; align-items:center; gap:16px; flex-wrap:wrap;
 }
 .brand{display:flex; align-items:center; gap:12px; min-width:0}
@@ -67,18 +80,18 @@ header{
 .brand-logo{flex:none; display:block; width:42px; height:36px; object-fit:contain}
 .brand h1{
   font-family:var(--font-display);
-  font-weight:700; font-size:22px; letter-spacing:.04em;
+  font-weight:700; font-size:var(--fs-xl); letter-spacing:.04em;
   text-transform:uppercase; line-height:1.05;
 }
 .brand small{
   display:block; font-family:var(--font-body); font-weight:400;
-  font-size:11px; letter-spacing:.14em; color:var(--muted); text-transform:uppercase;
+  font-size:var(--fs-xs); letter-spacing:.14em; color:var(--muted); text-transform:uppercase;
 }
 .hd-status{margin-left:auto; display:flex; align-items:center; gap:10px; flex-wrap:wrap}
 .pill{
   display:inline-flex; align-items:center; gap:7px;
   border:1px solid var(--line); border-radius:999px;
-  padding:4px 12px; font-size:12px; color:var(--muted);
+  padding:4px 12px; font-size:var(--fs-sm); color:var(--muted);
   font-family:var(--font-mono); white-space:nowrap;
 }
 .pill b{color:var(--text); font-weight:600}
@@ -99,33 +112,33 @@ header{
 
 /* ---------- Banner demo / conexión ---------- */
 .banner{
-  display:none; max-width:1360px; margin:14px auto -6px; padding:10px 16px;
-  border-radius:var(--radius); font-size:13px;
+  display:none; max-width:2400px; margin:14px var(--pad-x) -6px; padding:10px 16px;
+  border-radius:var(--radius); font-size:var(--fs-sm);
   border:1px solid; align-items:flex-start; gap:10px;
 }
 .banner.show{display:flex}
 .banner.demo{border-color:rgba(255,209,102,.4); background:rgba(255,209,102,.07); color:#FFE3A3}
 .banner.lost{border-color:rgba(255,107,107,.4); background:rgba(255,107,107,.07); color:#FFB3B3}
-.banner code{font-family:var(--font-mono); font-size:12px}
+.banner code{font-family:var(--font-mono); font-size:var(--fs-sm)}
 
 /* ---------- Layout ---------- */
-main{max-width:1360px; margin:0 auto; padding:20px}
+main{max-width:2400px; margin:0 auto; padding:20px var(--pad-x)}
 section{margin-bottom:26px}
 .sec-head{
   display:flex; align-items:baseline; gap:12px; margin-bottom:12px; flex-wrap:wrap;
 }
 .sec-head h2{
-  font-family:var(--font-display); font-weight:600; font-size:19px;
+  font-family:var(--font-display); font-weight:600; font-size:var(--fs-lg);
   letter-spacing:.09em; text-transform:uppercase;
 }
 .sec-head .rule{flex:1; height:1px; background:var(--line); min-width:40px}
-.sec-head .note{font-size:12px; color:var(--muted)}
+.sec-head .note{font-size:var(--fs-sm); color:var(--muted)}
 .tag-gen{color:var(--gen)} .tag-dist{color:var(--dist)}
 
 /* ---------- KPI strip ---------- */
 .kpis{
   display:grid; gap:12px;
-  grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns:repeat(auto-fit, minmax(11rem, 1fr));
   margin-bottom:26px;
 }
 .kpi{
@@ -136,10 +149,10 @@ section{margin-bottom:26px}
   content:""; position:absolute; left:0; top:0; bottom:0; width:3px;
   background:var(--kc, var(--faint));
 }
-.kpi .lbl{font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted)}
-.kpi .val{font-family:var(--font-mono); font-size:26px; font-weight:600; margin-top:4px; line-height:1.1}
-.kpi .val small{font-size:13px; color:var(--muted); font-weight:400}
-.kpi .sub{font-size:11px; color:var(--muted); margin-top:2px; font-family:var(--font-mono)}
+.kpi .lbl{font-size:var(--fs-xs); letter-spacing:.12em; text-transform:uppercase; color:var(--muted)}
+.kpi .val{font-family:var(--font-mono); font-size:var(--fs-2xl); font-weight:600; margin-top:4px; line-height:1.1}
+.kpi .val small{font-size:var(--fs-sm); color:var(--muted); font-weight:400}
+.kpi .sub{font-size:var(--fs-xs); color:var(--muted); margin-top:2px; font-family:var(--font-mono)}
 
 /* ---------- Panel genérico ---------- */
 .panel{
@@ -149,20 +162,20 @@ section{margin-bottom:26px}
 
 /* ---------- Unifilar ---------- */
 .diagram-wrap{overflow-x:auto; padding-bottom:4px}
-.diagram-wrap svg{display:block; min-width:1100px; width:100%; height:auto}
+.diagram-wrap svg{display:block; width:100%; height:auto}
 .legend{
   display:flex; gap:16px; flex-wrap:wrap; margin-top:10px;
-  font-size:11px; color:var(--muted);
+  font-size:var(--fs-xs); color:var(--muted);
 }
 .bus-summary{display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px}
 .bus-chip{
   display:flex; align-items:center; gap:10px;
   border:1px solid var(--line); border-radius:9px; padding:7px 12px;
-  font-family:var(--font-mono); font-size:12px; color:var(--muted);
+  font-family:var(--font-mono); font-size:var(--fs-sm); color:var(--muted);
 }
 .bus-chip b{
   font-family:var(--font-display); font-weight:700; letter-spacing:.06em;
-  color:var(--text); font-size:12px; text-transform:uppercase;
+  color:var(--text); font-size:var(--fs-sm); text-transform:uppercase;
 }
 .bus-chip .v{color:var(--text)}
 .legend span{display:inline-flex; align-items:center; gap:6px}
@@ -178,22 +191,22 @@ section{margin-bottom:26px}
 }
 
 /* ---------- Generadores ---------- */
-.gen-grid{display:grid; gap:14px; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr))}
+.gen-grid{display:grid; gap:14px; grid-template-columns:repeat(auto-fit, minmax(17.5rem, 1fr))}
 .gen-card{
   background:var(--panel); border:1px solid var(--line); border-radius:var(--radius);
   padding:16px; position:relative;
 }
 .gen-card.running{border-color:rgba(255,180,84,.35)}
-.gen-card .top{display:flex; align-items:center; gap:10px; margin-bottom:8px}
+.gen-card .top{display:flex; align-items:center; gap:6px 10px; margin-bottom:8px; flex-wrap:wrap}
 .gen-card .gid{
-  font-family:var(--font-display); font-size:22px; font-weight:700; letter-spacing:.05em;
+  font-family:var(--font-display); font-size:var(--fs-xl); font-weight:700; letter-spacing:.05em;
 }
 .gen-card .gname{
-  font-size:13px; color:var(--muted); font-weight:500;
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:120px;
+  font-size:var(--fs-sm); color:var(--muted); font-weight:500;
+  white-space:nowrap;
 }
 .badge{
-  font-size:10px; letter-spacing:.1em; text-transform:uppercase;
+  font-size:var(--fs-xs); letter-spacing:.1em; text-transform:uppercase;
   border:1px solid var(--line); border-radius:5px; padding:2px 7px; color:var(--muted);
   font-family:var(--font-mono); white-space:nowrap;
 }
@@ -204,15 +217,15 @@ section{margin-bottom:26px}
 .badge.warn{color:var(--warn); border-color:rgba(255,209,102,.5)}
 .badge.bad{color:var(--bad); border-color:rgba(255,107,107,.5)}
 .gen-card .pw{
-  font-family:var(--font-mono); font-size:38px; font-weight:600; line-height:1;
+  font-family:var(--font-mono); font-size:var(--fs-3xl); font-weight:600; line-height:1;
   margin:6px 0 2px;
 }
-.gen-card .pw small{font-size:16px; color:var(--muted); font-weight:400}
+.gen-card .pw small{font-size:var(--fs-md); color:var(--muted); font-weight:400}
 .gen-card .meterbar{
   height:5px; border-radius:3px; background:var(--line-soft); overflow:hidden; margin:10px 0 12px;
 }
 .gen-card .meterbar i{display:block; height:100%; background:var(--gen); border-radius:3px; transition:width .6s ease}
-.kv{display:grid; grid-template-columns:auto 1fr; gap:3px 14px; font-size:12px}
+.kv{display:grid; grid-template-columns:auto 1fr; gap:3px 14px; font-size:var(--fs-sm)}
 .kv dt{color:var(--muted)}
 .kv dd{font-family:var(--font-mono); text-align:right}
 .gen-card .flags{display:flex; gap:6px; flex-wrap:wrap; margin-top:10px}
@@ -221,7 +234,7 @@ section{margin-bottom:26px}
 .range-sel{display:inline-flex; gap:2px; background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:2px}
 .range-sel button{
   border:none; background:transparent; color:var(--muted);
-  font-family:var(--font-mono); font-size:12px; font-weight:500;
+  font-family:var(--font-mono); font-size:var(--fs-sm); font-weight:500;
   padding:4px 11px; border-radius:6px; cursor:pointer; line-height:1.3;
   transition:background .15s, color .15s;
 }
@@ -229,42 +242,43 @@ section{margin-bottom:26px}
 .range-sel button.active{background:var(--dist); color:#06121C; font-weight:600}
 .trend-hint{
   position:absolute; right:12px; bottom:6px; pointer-events:none;
-  font-family:var(--font-mono); font-size:10px; color:var(--faint);
+  font-family:var(--font-mono); font-size:var(--fs-xs); color:var(--faint);
 }
 .trend-panel{position:relative}
-canvas#trend{width:100%; height:130px; display:block; cursor:crosshair}
+canvas.trend-cv{width:100%; height:clamp(160px, 24vh, 360px); display:block; cursor:crosshair}
 .trend-tooltip{
   position:absolute; top:8px; pointer-events:none;
   background:var(--panel-2); border:1px solid var(--line); border-radius:8px;
-  padding:8px 10px; font-family:var(--font-mono); font-size:11px; color:var(--text);
+  padding:8px 10px; font-family:var(--font-mono); font-size:var(--fs-xs); color:var(--text);
   white-space:nowrap; display:none; box-shadow:0 6px 18px rgba(0,0,0,.35); z-index:2;
 }
-.trend-tooltip .tt-time{color:var(--muted); font-size:10px; margin-bottom:4px; display:block}
+.trend-tooltip .tt-time{color:var(--muted); font-size:var(--fs-xs); margin-bottom:4px; display:block}
 .trend-tooltip .tt-row{display:flex; align-items:center; gap:6px}
 .trend-tooltip .tt-dot{width:7px; height:7px; border-radius:50%; flex:none}
 
 /* ---------- Tabla distribución ---------- */
 .tbl-wrap{overflow-x:auto}
-table{width:100%; border-collapse:collapse; font-size:13px; min-width:760px}
+table{width:100%; border-collapse:collapse; font-size:var(--fs-sm)}
 thead th{
-  text-align:left; font-size:10px; letter-spacing:.12em; text-transform:uppercase;
+  text-align:left; font-size:var(--fs-xs); letter-spacing:.12em; text-transform:uppercase;
   color:var(--muted); font-weight:500; padding:8px 10px; border-bottom:1px solid var(--line);
   white-space:nowrap; user-select:none;
 }
 thead th.sortable{cursor:pointer}
 thead th.sortable:hover{color:var(--text)}
-thead th .arrow{font-size:9px}
+thead th .arrow{font-size:var(--fs-xs)}
 tbody td{
-  padding:7px 10px; border-bottom:1px solid var(--line-soft);
+  padding:7px clamp(6px, .6vw, 12px); border-bottom:1px solid var(--line-soft);
   font-family:var(--font-mono); white-space:nowrap;
 }
 tbody tr:hover{background:rgba(91,200,245,.04)}
 tbody tr.fd-clickable{cursor:pointer}
 tbody tr.flash{animation:flashrow 1.6s ease}
 @keyframes flashrow{0%{background:rgba(91,200,245,.22)} 100%{background:transparent}}
-td.cell-id{font-weight:600}
+td.cell-id{font-weight:600; white-space:normal}
+td .cell-name{font-weight:400; color:var(--muted); font-size:var(--fs-xs)}
 .loadbar{
-  position:relative; width:120px; height:6px; background:var(--line-soft);
+  position:relative; width:clamp(36px, 6vw, 150px); height:6px; background:var(--line-soft);
   border-radius:3px; display:inline-block; vertical-align:middle; margin-right:8px;
 }
 .loadbar i{position:absolute; inset:0 auto 0 0; background:var(--dist); border-radius:3px; transition:width .6s ease}
@@ -278,7 +292,7 @@ td.cell-id{font-weight:600}
 tr.is-out td{color:var(--faint)}
 tr.is-out td.cell-id{color:var(--muted)}
 .alm-chip{
-  color:var(--bad); font-size:11px; border:1px solid rgba(255,107,107,.5);
+  color:var(--bad); font-size:var(--fs-xs); border:1px solid rgba(255,107,107,.5);
   padding:1px 7px; border-radius:999px;
 }
 
@@ -287,14 +301,14 @@ tr.is-out td.cell-id{color:var(--muted)}
 .alarm-item{
   display:flex; gap:12px; align-items:baseline; flex-wrap:wrap;
   border:1px solid rgba(255,107,107,.35); background:rgba(255,107,107,.05);
-  border-radius:10px; padding:10px 14px; font-size:13px;
+  border-radius:10px; padding:10px 14px; font-size:var(--fs-sm);
 }
 .alarm-item.acked{border-color:var(--line); background:transparent; color:var(--muted)}
 .alarm-item .cell{font-family:var(--font-mono); font-weight:600}
-.alarm-item time{margin-left:auto; font-family:var(--font-mono); font-size:12px; color:var(--muted)}
+.alarm-item time{margin-left:auto; font-family:var(--font-mono); font-size:var(--fs-sm); color:var(--muted)}
 .empty{
   border:1px dashed var(--line); border-radius:10px; padding:18px; text-align:center;
-  color:var(--muted); font-size:13px;
+  color:var(--muted); font-size:var(--fs-sm);
 }
 
 /* ---------- Config ---------- */
@@ -306,25 +320,25 @@ dialog#cfg, dialog#monitor{
 dialog#monitor{max-width:620px}
 dialog#cfg::backdrop, dialog#monitor::backdrop{background:rgba(4,8,16,.7); backdrop-filter:blur(3px)}
 dialog#cfg h3, dialog#monitor h3{font-family:var(--font-display); letter-spacing:.06em; text-transform:uppercase; margin-bottom:14px}
-dialog#cfg label, dialog#monitor label{display:block; font-size:12px; color:var(--muted); margin:12px 0 4px}
+dialog#cfg label, dialog#monitor label{display:block; font-size:var(--fs-sm); color:var(--muted); margin:12px 0 4px}
 dialog#cfg input, dialog#cfg select, dialog#monitor input{
   width:100%; background:var(--bg); border:1px solid var(--line); color:var(--text);
-  border-radius:8px; padding:8px 10px; font-family:var(--font-mono); font-size:13px;
+  border-radius:8px; padding:8px 10px; font-family:var(--font-mono); font-size:var(--fs-sm);
 }
 dialog#cfg .row, dialog#monitor .row{display:flex; gap:10px; justify-content:flex-end; margin-top:18px}
 
 /* ---------- Monitor de conexiones ---------- */
-.mon-note{font-size:12px; color:var(--muted); margin-bottom:6px}
+.mon-note{font-size:var(--fs-sm); color:var(--muted); margin-bottom:6px}
 .mon-auth{display:flex; gap:8px; align-items:center}
 .mon-auth input{flex:1}
 .mon-auth .btn{white-space:nowrap}
-.mon-msg{font-size:12px; color:var(--muted); margin:12px 0 8px; min-height:16px}
+.mon-msg{font-size:var(--fs-sm); color:var(--muted); margin:12px 0 8px; min-height:16px}
 .mon-msg.err{color:var(--bad)}
 .mon-tblwrap{max-height:320px; overflow:auto; border:1px solid var(--line-soft); border-radius:10px}
-.mon-tbl{width:100%; min-width:0; border-collapse:collapse; font-size:12.5px}
+.mon-tbl{width:100%; min-width:0; border-collapse:collapse; font-size:var(--fs-sm)}
 .mon-tbl thead th{
   position:sticky; top:0; background:var(--panel-2); text-align:left;
-  font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted);
+  font-size:var(--fs-xs); letter-spacing:.1em; text-transform:uppercase; color:var(--muted);
   font-weight:500; padding:8px 10px; border-bottom:1px solid var(--line);
 }
 .mon-tbl tbody td{padding:7px 10px; border-bottom:1px solid var(--line-soft); font-family:var(--font-mono)}
@@ -332,7 +346,7 @@ dialog#cfg .row, dialog#monitor .row{display:flex; gap:10px; justify-content:fle
 .mon-tbl tbody tr:last-child td{border-bottom:none}
 .btn{
   border:1px solid var(--line); background:var(--panel); border-radius:8px;
-  padding:8px 16px; font-size:13px;
+  padding:8px 16px; font-size:var(--fs-sm);
 }
 .btn.primary{background:var(--dist); border-color:var(--dist); color:#06121C; font-weight:600}
 
@@ -346,17 +360,17 @@ dialog#feederDetail::backdrop{background:rgba(4,8,16,.72); backdrop-filter:blur(
 .fd-head{display:flex; align-items:flex-start; gap:12px; margin-bottom:14px}
 .fd-head h3{
   font-family:var(--font-display); font-weight:700; letter-spacing:.05em;
-  text-transform:uppercase; font-size:21px; line-height:1.1;
+  text-transform:uppercase; font-size:var(--fs-xl); line-height:1.1;
 }
-.fd-sub{font-size:12px; color:var(--muted); margin-top:3px}
-.fd-head .icon-btn{margin-left:auto; font-family:var(--font-mono); font-size:15px}
+.fd-sub{font-size:var(--fs-sm); color:var(--muted); margin-top:3px}
+.fd-head .icon-btn{margin-left:auto; font-family:var(--font-mono); font-size:var(--fs-md)}
 .fd-kpis{
   display:grid; grid-template-columns:repeat(auto-fit, minmax(90px, 1fr));
   gap:8px; margin-bottom:16px;
 }
 .fd-kpi{background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:7px 10px}
-.fd-kpi .fd-k{font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); display:block}
-.fd-kpi .fd-v{font-family:var(--font-mono); font-size:14px; margin-top:2px; display:block}
+.fd-kpi .fd-k{font-size:var(--fs-xs); letter-spacing:.1em; text-transform:uppercase; color:var(--muted); display:block}
+.fd-kpi .fd-v{font-family:var(--font-mono); font-size:var(--fs-md); margin-top:2px; display:block}
 .fd-controls{display:flex; gap:10px; flex-wrap:wrap; justify-content:space-between; margin-bottom:10px}
 .fd-chart-wrap{
   position:relative; background:var(--panel); border:1px solid var(--line);
@@ -365,7 +379,7 @@ dialog#feederDetail::backdrop{background:rgba(4,8,16,.72); backdrop-filter:blur(
 canvas#fdChart{width:100%; height:220px; display:block; cursor:crosshair}
 .fd-msg{
   position:absolute; inset:0; display:none; align-items:center; justify-content:center;
-  text-align:center; padding:24px; color:var(--muted); font-size:13px; line-height:1.5;
+  text-align:center; padding:24px; color:var(--muted); font-size:var(--fs-sm); line-height:1.5;
 }
 .fd-msg.show{display:flex}
 
@@ -375,11 +389,11 @@ canvas#fdChart{width:100%; height:220px; display:block; cursor:crosshair}
   background:rgba(11,18,32,.88); backdrop-filter:blur(8px);
   border-bottom:1px solid var(--line);
 }
-.tabs-inner{max-width:1360px; margin:0 auto; padding:0 20px; display:flex; gap:4px}
+.tabs-inner{max-width:2400px; margin:0 auto; padding:0 var(--pad-x); display:flex; gap:4px}
 .tab{
   background:none; border:none; border-bottom:2px solid transparent;
   color:var(--muted); font-family:var(--font-display); font-weight:600;
-  font-size:14px; letter-spacing:.09em; text-transform:uppercase;
+  font-size:var(--fs-md); letter-spacing:.09em; text-transform:uppercase;
   padding:11px 14px 9px; line-height:1;
 }
 .tab:hover{color:var(--text)}
@@ -393,18 +407,18 @@ canvas#fdChart{width:100%; height:220px; display:block; cursor:crosshair}
 }
 .turb-card.on{border-color:rgba(255,180,84,.35)}
 .turb-head{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:4px}
-.turb-head .tid{font-family:var(--font-display); font-size:24px; font-weight:700; letter-spacing:.05em}
-.turb-head .tdesc{font-size:12px; color:var(--muted)}
-.turb-age{margin-left:auto; font-family:var(--font-mono); font-size:11px; color:var(--faint)}
+.turb-head .tid{font-family:var(--font-display); font-size:var(--fs-2xl); font-weight:700; letter-spacing:.05em}
+.turb-head .tdesc{font-size:var(--fs-sm); color:var(--muted)}
+.turb-age{margin-left:auto; font-family:var(--font-mono); font-size:var(--fs-xs); color:var(--faint)}
 
 /* Esquema de la máquina */
 .tsvg-wrap{overflow-x:auto; margin:6px 0 14px}
-.tsvg{display:block; min-width:760px; width:100%; height:auto}
-.tsvg .lbl{fill:var(--muted); font-family:var(--font-body); font-size:9px;
+.tsvg{display:block; width:100%; height:auto}
+.tsvg .lbl{fill:var(--muted); font-family:var(--font-body); font-size:var(--fs-xs);
   letter-spacing:.12em; text-transform:uppercase}
-.tsvg .val{fill:var(--text); font-family:var(--font-mono); font-size:13px; font-weight:600}
-.tsvg .unit{fill:var(--muted); font-family:var(--font-mono); font-size:9px}
-.tsvg .part{fill:var(--muted); font-family:var(--font-body); font-size:9.5px;
+.tsvg .val{fill:var(--text); font-family:var(--font-mono); font-size:var(--fs-sm); font-weight:600}
+.tsvg .unit{fill:var(--muted); font-family:var(--font-mono); font-size:var(--fs-xs)}
+.tsvg .part{fill:var(--muted); font-family:var(--font-body); font-size:var(--fs-xs);
   letter-spacing:.07em; text-transform:uppercase}
 .tsvg .lead{stroke:var(--line); stroke-width:1; stroke-dasharray:2 2}
 .tsvg.off{opacity:.42}
@@ -413,7 +427,7 @@ canvas#fdChart{width:100%; height:220px; display:block; cursor:crosshair}
 .techo{border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:14px}
 .techo.degradado{border-color:rgba(255,209,102,.45); background:rgba(255,209,102,.05)}
 .techo-top{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px}
-.techo-top .t{font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted)}
+.techo-top .t{font-size:var(--fs-xs); letter-spacing:.12em; text-transform:uppercase; color:var(--muted)}
 .techo-bar{
   position:relative; height:26px; border-radius:6px;
   background:var(--line-soft); overflow:visible; margin:20px 0 6px;
@@ -427,7 +441,7 @@ canvas#fdChart{width:100%; height:220px; display:block; cursor:crosshair}
 .techo-bar .mark.act{background:var(--bad); width:3px}
 .techo-bar .mark::after{
   content:attr(data-l); position:absolute; top:-15px; left:50%; transform:translateX(-50%);
-  font-family:var(--font-mono); font-size:9.5px; color:var(--muted); white-space:nowrap;
+  font-family:var(--font-mono); font-size:var(--fs-xs); color:var(--muted); white-space:nowrap;
 }
 .techo-bar .mark.act::after{color:var(--bad)}
 /* El límite que NO ata se rotula por DEBAJO: cuando los dos están cerca (que
@@ -435,16 +449,16 @@ canvas#fdChart{width:100%; height:220px; display:block; cursor:crosshair}
    pisan y no se lee ninguno. */
 .techo-bar .mark.lim::after{top:auto; bottom:-15px}
 .techo-scale{display:flex; justify-content:space-between;
-  font-family:var(--font-mono); font-size:10px; color:var(--faint)}
+  font-family:var(--font-mono); font-size:var(--fs-xs); color:var(--faint)}
 .techo-nums{
   display:grid; gap:8px; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr));
   margin-top:12px;
 }
 .techo-n{background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:7px 10px}
-.techo-n .k{font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); display:block}
-.techo-n .v{font-family:var(--font-mono); font-size:15px; margin-top:2px; display:block}
-.techo-n .v small{font-size:10px; color:var(--muted)}
-.techo-nota{font-size:11.5px; color:var(--muted); margin-top:10px; line-height:1.5}
+.techo-n .k{font-size:var(--fs-xs); letter-spacing:.1em; text-transform:uppercase; color:var(--muted); display:block}
+.techo-n .v{font-family:var(--font-mono); font-size:var(--fs-md); margin-top:2px; display:block}
+.techo-n .v small{font-size:var(--fs-xs); color:var(--muted)}
+.techo-nota{font-size:var(--fs-xs); color:var(--muted); margin-top:10px; line-height:1.5}
 .techo-nota b{color:var(--warn); font-weight:600}
 
 /* Tablas de valores */
@@ -452,36 +466,44 @@ canvas#fdChart{width:100%; height:220px; display:block; cursor:crosshair}
   display:grid; gap:8px; grid-template-columns:repeat(auto-fit, minmax(118px, 1fr));
 }
 .turb-kv .c{background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:7px 10px}
-.turb-kv .k{font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); display:block}
-.turb-kv .v{font-family:var(--font-mono); font-size:14px; margin-top:2px; display:block}
-.turb-kv .v small{font-size:10px; color:var(--muted)}
-.turb-sub{font-size:11px; letter-spacing:.12em; text-transform:uppercase;
+.turb-kv .k{font-size:var(--fs-xs); letter-spacing:.1em; text-transform:uppercase; color:var(--muted); display:block}
+.turb-kv .v{font-family:var(--font-mono); font-size:var(--fs-md); margin-top:2px; display:block}
+.turb-kv .v small{font-size:var(--fs-xs); color:var(--muted)}
+.turb-sub{font-size:var(--fs-xs); letter-spacing:.12em; text-transform:uppercase;
   color:var(--faint); margin:16px 0 8px}
 details.turb-raw{margin-top:16px; border-top:1px solid var(--line-soft); padding-top:10px}
 details.turb-raw summary{
-  cursor:pointer; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted);
+  cursor:pointer; font-size:var(--fs-xs); letter-spacing:.12em; text-transform:uppercase; color:var(--muted);
 }
 details.turb-raw summary:hover{color:var(--text)}
 .raw-grid{
   display:grid; gap:2px 14px; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr));
-  margin-top:10px; font-family:var(--font-mono); font-size:11.5px; max-height:320px; overflow:auto;
+  margin-top:10px; font-family:var(--font-mono); font-size:var(--fs-xs); max-height:320px; overflow:auto;
 }
 .raw-grid div{display:flex; justify-content:space-between; gap:8px;
   border-bottom:1px solid var(--line-soft); padding:2px 0}
 .raw-grid span{color:var(--muted)}
 .turb-msg{
   border:1px solid var(--line); border-radius:var(--radius); background:var(--panel);
-  padding:28px; text-align:center; color:var(--muted); font-size:13px; line-height:1.6;
+  padding:28px; text-align:center; color:var(--muted); font-size:var(--fs-sm); line-height:1.6;
 }
 
 footer{
-  max-width:1360px; margin:0 auto; padding:10px 20px 30px;
-  color:var(--faint); font-size:11px; display:flex; gap:14px; flex-wrap:wrap;
+  max-width:2400px; margin:0 auto; padding:10px var(--pad-x) 30px;
+  color:var(--faint); font-size:var(--fs-xs); display:flex; gap:14px; flex-wrap:wrap;
+}
+/* En pantallas angostas el unifilar, la tabla y el esquema de turbina NO se
+   achican hasta lo ilegible: conservan un ancho mínimo y se desplazan de
+   costado dentro de su panel. */
+@media (max-width:760px){
+  .diagram-wrap svg{min-width:1100px}
+  table{min-width:760px}
+  .tsvg{min-width:760px}
 }
 @media (max-width:640px){
-  .brand h1{font-size:18px}
-  .kpi .val{font-size:21px}
-  .gen-card .pw{font-size:30px}
+  .brand h1{font-size:var(--fs-lg)}
+  .kpi .val{font-size:1.5rem}
+  .gen-card .pw{font-size:2.15rem}
 }
 </style>
 </head>
@@ -594,7 +616,7 @@ footer{
     <div class="sec-head">
       <h2 id="hBal">Tendencia de generación</h2>
       <div class="rule"></div>
-      <div class="range-sel" id="rangeSel" role="group" aria-label="Ventana de tiempo del gráfico">
+      <div class="range-sel trend-range" role="group" aria-label="Ventana de tiempo del gráfico">
         <button type="button" data-range="3600">1 h</button>
         <button type="button" data-range="21600">6 h</button>
         <button type="button" data-range="43200">12 h</button>
@@ -602,9 +624,9 @@ footer{
       </div>
     </div>
     <div class="panel trend-panel">
-      <canvas id="trend" height="130"></canvas>
-      <div id="trendTooltip" class="trend-tooltip"></div>
-      <div class="trend-hint" id="trendHint"></div>
+      <canvas class="trend-cv"></canvas>
+      <div class="trend-tooltip"></div>
+      <div class="trend-hint"></div>
     </div>
   </section>
 
@@ -1078,25 +1100,26 @@ async function setTrendRange(sec){
   CFG.trendRange = sec;
   saveCfg(CFG);
   // Marca visual del botón activo
-  document.querySelectorAll("#rangeSel button").forEach(b=>{
+  document.querySelectorAll(".trend-range button").forEach(b=>{
     b.classList.toggle("active", parseInt(b.dataset.range,10) === sec);
   });
-  $("#trendHint").textContent = "ventana: " + fmtRangeLabel(sec);
+  document.querySelectorAll(".trend-hint").forEach(t=>{ t.textContent = "ventana: " + fmtRangeLabel(sec); });
   // Recarga el histórico completo desde el backend para esa ventana
   await loadTrendHistory();
   renderTrend();
 }
 function initRangeSelector(){
-  const sel = $("#rangeSel");
-  if(!sel) return;
-  sel.querySelectorAll("button").forEach(b=>{
-    b.addEventListener("click", ()=> setTrendRange(parseInt(b.dataset.range,10)));
-  });
-  // Estado inicial según CFG (por defecto 1 h)
+  // Puede haber varios selectores (uno por gráfico): todos manejan la misma
+  // ventana, CFG.trendRange, y se marcan juntos.
   const cur = CFG.trendRange || 3600;
-  const match = [...sel.querySelectorAll("button")].find(b=>parseInt(b.dataset.range,10)===cur);
-  (match || sel.querySelector("button")).classList.add("active");
-  $("#trendHint").textContent = "ventana: " + fmtRangeLabel(cur);
+  document.querySelectorAll(".trend-range").forEach(sel=>{
+    sel.querySelectorAll("button").forEach(b=>{
+      b.addEventListener("click", ()=> setTrendRange(parseInt(b.dataset.range,10)));
+      b.classList.toggle("active", parseInt(b.dataset.range,10) === cur);
+    });
+    if(!sel.querySelector(".active")) sel.querySelector("button").classList.add("active");
+  });
+  document.querySelectorAll(".trend-hint").forEach(t=>{ t.textContent = "ventana: " + fmtRangeLabel(cur); });
 }
 function pushHistory(){ pushLiveTrendPoint(); }
 
@@ -1433,15 +1456,31 @@ function renderGens(){
   $("#genNote").textContent = `${T.gensRunning} en servicio · ${fmtMW(T.genMW)} MW totales`;
 }
 
-/* ---------------- Render: tendencia de generación ---------------- */
+/* ---------------- Render: tendencia de generación ----------------
+   Puede haber más de un gráfico (Resumen y Generación): todos son
+   canvas.trend-cv con su tooltip hermano, dibujan el mismo state.history y
+   toman su tamaño del CSS (el alto crece con la pantalla). */
 const GEN_COLORS = ["#FFB454", "#5BC8F5", "#B79BF2", "#FF8A80", "#8BE28B", "#F2C879"];
-const TREND_PAD = { l:44, r:10, t:16, b:24 };
-let trendHoverIdx = null; // índice en state.history bajo el cursor, o null
+let trendHover = { cv:null, idx:null }; // canvas bajo el cursor y su índice en state.history
+
+/* Tamaño de letra base en px: el canvas no entiende rem, así que sus textos
+   se escalan a mano con el mismo valor que el resto de la página. */
+function remPx(){ return parseFloat(getComputedStyle(document.documentElement).fontSize) || 14; }
+function trendPad(){
+  const fs = remPx();
+  return { l: Math.round(fs*3.2), r:10, t: Math.round(fs*1.4), b: Math.round(fs*1.8) };
+}
 
 function renderTrend(){
-  const cv = $("#trend");
+  // Solo los visibles: un canvas oculto mide 0 y se dibujaría deformado.
+  document.querySelectorAll("canvas.trend-cv").forEach(cv => { if(cv.offsetParent) drawTrend(cv); });
+}
+
+function drawTrend(cv){
+  const tip = cv.parentElement.querySelector(".trend-tooltip");
   const dpr = window.devicePixelRatio || 1;
-  const w = cv.clientWidth || 600, h = 130;
+  const w = cv.clientWidth || 600, h = cv.clientHeight || 160;
+  const fs = remPx(), fTick = Math.round(fs*.78), fLeg = Math.round(fs*.85);
   cv.width = w*dpr; cv.height = h*dpr;
   const ctx = cv.getContext("2d");
   ctx.setTransform(1,0,0,1,0,0);
@@ -1451,12 +1490,12 @@ function renderTrend(){
   const ids = state.gens.map(g=>g.id);
   if(H.length < 2 || !ids.length){
     ctx.fillStyle = "rgba(115,136,172,.7)";
-    ctx.font = "12px IBM Plex Mono, monospace";
-    ctx.fillText("acumulando historia…", 10, 20);
-    $("#trendTooltip").style.display = "none";
+    ctx.font = `${fTick}px IBM Plex Mono, monospace`;
+    ctx.fillText("acumulando historia…", 10, fTick + 8);
+    if(tip) tip.style.display = "none";
     return;
   }
-  const pad = TREND_PAD;
+  const pad = trendPad();
   /* Autoescala con piso fijo en 0 MW y techo mínimo de 30 MW: si algún generador
      supera los 30 MW el gráfico crece para mostrarlo completo, pero nunca colapsa
      a rangos chicos ni baja de 0. */
@@ -1466,24 +1505,23 @@ function renderTrend(){
   const vmax = Math.max(30, dataMax * 1.12);
   const X = i => pad.l + (w-pad.l-pad.r) * (i/(H.length-1));
   const Y = v => pad.t + (h-pad.t-pad.b) * (1 - (v-vmin)/(vmax-vmin));
-  /* grilla horizontal */
+  /* grilla horizontal: más líneas cuanto más alto es el gráfico */
+  const nGrid = h > 260 ? 6 : 3;
   ctx.strokeStyle = "rgba(29,43,71,.9)"; ctx.lineWidth = 1;
   ctx.fillStyle = "rgba(115,136,172,.8)";
-  ctx.font = "10px IBM Plex Mono, monospace";
-  for(let k=0;k<=3;k++){
-    const v = vmin + (vmax-vmin)*k/3;
+  ctx.font = `${fTick}px IBM Plex Mono, monospace`;
+  for(let k=0;k<=nGrid;k++){
+    const v = vmin + (vmax-vmin)*k/nGrid;
     const y = Y(v);
     ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w-pad.r, y); ctx.stroke();
-    ctx.fillText(nf1.format(v), 4, y+3);
+    ctx.fillText(nf1.format(v), 4, y + fTick*.35);
   }
   /* marcas de tiempo en el eje X (según el timestamp real de los puntos) */
   const tFirst = H[0].t, tLast = H[H.length-1].t;
   const spanMs = Math.max(1, tLast - tFirst);
-  const rangeSec = CFG.trendRange || 3600;
   // Formato: solo hora:min para ventanas <= 24h
   const fmtTick = ms => new Date(ms).toLocaleTimeString("es-AR", { hour:"2-digit", minute:"2-digit" });
-  const TICKS = 4;
-  ctx.textAlign = "center";
+  const TICKS = w > 1100 ? 8 : 4;
   ctx.fillStyle = "rgba(115,136,172,.7)";
   for(let k=0;k<=TICKS;k++){
     const frac = k / TICKS;
@@ -1492,7 +1530,8 @@ function renderTrend(){
     // línea de grilla vertical tenue
     ctx.strokeStyle = "rgba(29,43,71,.5)";
     ctx.beginPath(); ctx.moveTo(tx, pad.t); ctx.lineTo(tx, h-pad.b); ctx.stroke();
-    ctx.fillText(fmtTick(tms), tx, h - 5);
+    ctx.textAlign = k === 0 ? "left" : (k === TICKS ? "right" : "center");
+    ctx.fillText(fmtTick(tms), tx, h - fTick*.4);
   }
   ctx.textAlign = "left";
   /* una línea de potencia activa por generador. Un generador detenido lee 0
@@ -1502,7 +1541,7 @@ function renderTrend(){
   const STOPPED_MW = 0.05;
   ids.forEach((id, gi) => {
     const color = GEN_COLORS[gi % GEN_COLORS.length];
-    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineJoin = "round";
+    ctx.strokeStyle = color; ctx.lineWidth = h > 260 ? 2.5 : 2; ctx.lineJoin = "round";
     ctx.beginPath();
     let started = false;
     H.forEach((p,i)=>{
@@ -1518,18 +1557,17 @@ function renderTrend(){
     ctx.stroke();
   });
   /* leyenda: un ítem por generador, coloreado igual que su línea */
-  ctx.font = "10px IBM Plex Mono, monospace";
-  const legendStep = 62;
+  ctx.font = `${fLeg}px IBM Plex Mono, monospace`;
+  const legendStep = Math.round(fLeg * 4.6);
   ids.forEach((id, gi) => {
-    const color = GEN_COLORS[gi % GEN_COLORS.length];
-    ctx.fillStyle = color;
-    ctx.fillText(`● ${id}`, pad.l + 4 + gi*legendStep, 12);
+    ctx.fillStyle = GEN_COLORS[gi % GEN_COLORS.length];
+    ctx.fillText(`● ${id}`, pad.l + 4 + gi*legendStep, fLeg);
   });
 
   /* --- Cursor / crosshair interactivo --- */
-  const tip = $("#trendTooltip");
-  if(trendHoverIdx !== null && H[trendHoverIdx]){
-    const idx = Math.max(0, Math.min(H.length-1, trendHoverIdx));
+  const hoverIdx = trendHover.cv === cv ? trendHover.idx : null;
+  if(tip && hoverIdx !== null && H[hoverIdx]){
+    const idx = Math.max(0, Math.min(H.length-1, hoverIdx));
     const p = H[idx];
     const x = X(idx);
     ctx.strokeStyle = "rgba(220,230,247,.35)"; ctx.lineWidth = 1;
@@ -1554,41 +1592,30 @@ function renderTrend(){
     const left = Math.max(4, Math.min(w - 150, x + 10));
     tip.style.left = left + "px";
     tip.style.display = "block";
-  } else {
+  } else if(tip){
     tip.style.display = "none";
   }
 }
 
 /* Cursor sobre el eje X: mueve el crosshair y la tarjeta de valores */
-(function initTrendCursor(){
-  const cv = $("#trend");
+function initTrendCursor(cv){
   const pickIndex = clientX => {
     const H = state.history;
     if(H.length < 2) return null;
     const rect = cv.getBoundingClientRect();
-    const w = rect.width, pad = TREND_PAD;
+    const w = rect.width, pad = trendPad();
     const frac = (clientX - rect.left - pad.l) / Math.max(1, (w - pad.l - pad.r));
     return Math.max(0, Math.min(H.length-1, Math.round(frac * (H.length-1))));
   };
-  cv.addEventListener("mousemove", e=>{
-    trendHoverIdx = pickIndex(e.clientX);
-    renderTrend();
-  });
-  cv.addEventListener("mouseleave", ()=>{
-    trendHoverIdx = null;
-    renderTrend();
-  });
-  cv.addEventListener("touchstart", e=>{
-    if(e.touches[0]){ trendHoverIdx = pickIndex(e.touches[0].clientX); renderTrend(); }
-  }, { passive:true });
-  cv.addEventListener("touchmove", e=>{
-    if(e.touches[0]){ trendHoverIdx = pickIndex(e.touches[0].clientX); renderTrend(); }
-  }, { passive:true });
-  cv.addEventListener("touchend", ()=>{
-    trendHoverIdx = null;
-    renderTrend();
-  });
-})();
+  const mover = x => { trendHover = { cv, idx: pickIndex(x) }; drawTrend(cv); };
+  const soltar = () => { trendHover = { cv:null, idx:null }; drawTrend(cv); };
+  cv.addEventListener("mousemove", e=>mover(e.clientX));
+  cv.addEventListener("mouseleave", soltar);
+  cv.addEventListener("touchstart", e=>{ if(e.touches[0]) mover(e.touches[0].clientX); }, { passive:true });
+  cv.addEventListener("touchmove", e=>{ if(e.touches[0]) mover(e.touches[0].clientX); }, { passive:true });
+  cv.addEventListener("touchend", soltar);
+}
+document.querySelectorAll("canvas.trend-cv").forEach(initTrendCursor);
 
 /* ---------------- Render: tabla de distribución ---------------- */
 function stateCellHTML(f){
@@ -1623,7 +1650,7 @@ function renderTable(){
     const kindTag = f.kind==="aux" ? ` <span class="badge" style="color:var(--aux); border-color:var(--aux)">SSAA</span>`
                   : f.kind==="acople" ? ` <span class="badge">acople</span>` : "";
     tr.innerHTML = `
-      <td class="cell-id">${f.id}${f.name ? `<br><span style="font-weight:400;color:var(--muted);font-size:10.5px">${f.name}</span>` : ""}${kindTag}</td>
+      <td class="cell-id">${f.id}${f.name ? `<br><span class="cell-name">${f.name}</span>` : ""}${kindTag}</td>
       <td>${busTxt}</td>
       <td>${stateCellHTML(f)}</td>
       <td>${nf0.format(f.imax)} A</td>

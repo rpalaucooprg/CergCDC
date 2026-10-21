@@ -162,7 +162,7 @@ en cualquiera.
 |---|---|---|---|
 | **0. Base fluida** | tokens de tipografía y espaciado con `clamp()`; fuera la columna de 1360; tendencia con alto proporcional; unifilar sin scroll horizontal; nombres de generador sin recortar | bajo: misma estructura | sin desbordes ni textos recortados en las 5 ventanas; márgenes < 6 % en 1920 |
 | **1. Pestañas por tema** | 6 pestañas, ruta en la URL, `setView` generalizado a N vistas, sondeo de turbinas según la pestaña | medio: mueve secciones | cada sección de hoy está en su pestaña, sin perder funciones (modal de celda, rango del trend, filtro de generadores) |
-| **2. Una pantalla por pestaña** | diseño 16:9 de cada pestaña, Resumen nueva, Turbinas lado a lado, Distribución compacta | medio | `medirUI({pantalla:true})` sin fallas en 1920×1080, 1366×768 y 960×540 |
+| **2. Una pantalla por pestaña** | diseño 16:9 de cada pestaña, Resumen nueva, Turbinas lado a lado, Distribución compacta | medio | `medirUI({pantalla:true})` sin fallas en 1920×1080 y 1366×768 (960×540 es el caso TV: fase 3) |
 | **3. Modo TV** | `?tv=1`: rotación, escala de pared, sin demo, control remoto | bajo | `medirUI({tv:true})` sin fallas en 1920×1080 y 960×540, y probado en el televisor real |
 
 ### Pruebas en cada fase
@@ -175,7 +175,7 @@ ventanas: **1920×1080, 1366×768, 960×540, 1080×1920 y 390×844**
 - en escritorio: ningún texto bajo 11 px; en 1920 de ancho, márgenes
   laterales < 6 %;
 - en modo pantalla (fase 2): cada pestaña entra sin scroll en 16:9;
-- en modo TV (fase 3): ningún texto bajo 1,9 % del alto de la ventana.
+- en modo TV (fase 3): ningún texto bajo 1,3 % del alto de la ventana (ver §7).
 
 Más una captura por pestaña y ventana, para comparar antes y después.
 
@@ -198,3 +198,53 @@ tv:         no entra (2,76 pantallas) · 473 de 486 textos bajo 20,5 px
    opción de deshabilitarla**: `?rotar=0` en la URL (fijo para ese televisor),
    un botón de pausa en la barra de pestañas y la casilla en Configuración. La
    elección manual queda recordada en ese equipo.
+
+---
+
+## 7. Resultado (21/10/2026)
+
+Las cuatro fases están hechas, una por commit. Medido con
+`tests_ui/medir_ui.js` contra datos reales de producción:
+
+| Ventana | Modo | Resultado |
+|---|---|---|
+| 1920×1080 | escritorio | las 6 pestañas entran sin scroll; letra mínima 11,2 px |
+| 2560×1440 | escritorio | las 6 entran; letra mínima 14,4 px |
+| 1366×768 | escritorio | 5 de 6 entran; **Turbinas se desplaza** (ver abajo) |
+| 1920×1080 | TV (`?tv=1`) | las 6 entran; letra mínima 14,4 px (1,33 % del alto) |
+| 390×844 | teléfono | página con scroll, como antes; unifilar, tablas y esquema con scroll lateral a propósito |
+
+**Línea de base → ahora, a 1920×1080:** la vista Planta medía 2,76 pantallas
+con 273 px vacíos por lado y la KPI más grande en 26 px. Ahora cada pestaña es
+una pantalla, sin márgenes desperdiciados, con las cifras del Resumen en
+~45 px (4 % del alto).
+
+### Lo que cambió respecto del plan, y por qué
+
+- **Letra mínima en TV: 1,3 % del alto (14 px a 1080), no 1,9 %.** Con 1,9 %
+  para *todo* texto no entran el esquema de turbina ni la tabla de celdas. El
+  piso de 1,3 % aplica a rótulos secundarios; las cifras principales del
+  Resumen rondan el 4 %.
+- **Turbinas a 1366×768 se desplaza.** Las dos máquinas completas necesitan
+  ~1,8 pantallas a esa altura. Lado a lado se ponen desde 1600 px de ancho y
+  siempre en modo TV.
+- **Ancho de diseño fijo en TV.** En vez de convertir cientos de medidas en px,
+  el modo TV pide `<meta viewport width=1920>`: un televisor que reporta
+  960×540 dibuja lo mismo que uno de 1920×1080, escalado. En la app Android
+  requiere `useWideViewPort` (ya activado en CergCdcTv). Verificado en un
+  WebView real en el emulador.
+- **En TV se ocultan** los tags crudos de aguas arriba, la nota larga del techo
+  y el título de la pestaña Turbinas: no se leen a distancia y sin eso no
+  entraba. En escritorio siguen.
+- **La grilla de operación de turbinas** muestra solo valores eléctricos: MW,
+  T2, T escape, NGG y NPT ya están en el esquema y estaban duplicados.
+
+### Pendiente
+
+- **Probar en el televisor real** con la app actualizada (este cambio de
+  front + el nuevo APK de CergCdcTv).
+- **Hora de las alarmas activas:** se calcula desde la época del relé y, en los
+  eventos de `/api/alarms`, `tsRelay` y `tsIngest` difieren en ~3 h, lo que
+  sugiere que el reloj de los relés está en hora local y no en UTC. El
+  historial nuevo usa `tsIngest` (reloj del servidor); la lista de activas
+  sigue con la hora del relé, marcada con "≈". Conviene revisarlo aparte.

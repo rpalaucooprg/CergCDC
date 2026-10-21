@@ -77,10 +77,11 @@ app/
     presion.py   # METAR de SAWE -> Open-Meteo -> base. Reloj propio (~20 min)
     ingesta.py   # lee la usina, detecta congelado, normaliza, calcula techo
     api_v1.py    # blueprint Flask /api/v1/turbinas/
-  templates/index.html  # dashboard (SSE + modo demo)
+  templates/index.html  # dashboard: 6 pestañas, modo pantalla y modo TV (SSE + modo demo)
 sql/schema.sql   # esquema PostgreSQL (histórico crudo)
 deploy/          # systemd units, env example, install.sh, lxc-bootstrap.sh, nginx (referencia)
 tests_integration.py  # prueba de flujo con SQLite (sin Postgres real)
+tests_ui/medir_ui.js  # medición de la interfaz en el navegador (criterio de docs/PLAN_INTERFAZ.md)
 requirements.txt
 README.md
 ```
@@ -255,13 +256,41 @@ ajuste su modelo.
 - **Sin presión vigente** (más de `CDC_PRESION_VIGENCIA_H` horas) el techo **no
   se calcula**: se devuelve `techo: null` con `motivo`. No se inventa.
 
+### El tablero: pestañas, modo pantalla y modo TV
+
+Rediseñado en octubre 2026 para pantallas grandes y el televisor del CDC; el
+plan, las mediciones y los desvíos están en `docs/PLAN_INTERFAZ.md`.
+
+- **Seis pestañas por tema:** Resumen (por defecto), Unifilar, Generación,
+  Distribución, Turbinas y Alarmas. La elegida va en la URL (`#unifilar`) y
+  queda recordada; `setView()` es el único punto que cambia de vista y
+  arranca/frena los sondeos (turbinas con Resumen o Turbinas a la vista;
+  historial de alarmas solo en su pestaña).
+- **Tipografía por tokens** (`--fs-xs` … `--fs-3xl`, en rem). El rem crece con
+  la pantalla. **No volver a poner font-size en px** en el CSS de la página;
+  la excepción son los textos de SVG (unifilar, esquema de turbina), que van
+  en unidades del dibujo porque el SVG ya escala solo.
+- **Modo pantalla** (`html.pantalla`, desde 1100×600 horizontal o en TV): la
+  página ocupa exactamente la ventana y cada pestaña reparte su alto. Lo pone
+  un script del `<head>` antes del primer dibujo.
+- **Modo TV** (`?tv=1`, lo usa la app Android CergCdcTv): 1 rem = 1,75 vh,
+  ancho de diseño fijo de 1920 por `<meta viewport>` (un TV que reporta
+  960×540 se ve igual), rotación Resumen 30 s → Unifilar 15 s → Turbinas 15 s
+  (se apaga con `?rotar=0`, el botón ⟳ o Configuración), y **nunca modo
+  demostración**: sin servidor, una capa "SIN DATOS" tapa todo.
+- **La app de TV lee `state.mode` y `state.lastOk`** del objeto global `state`
+  para su vigilancia. Renombrarlos deja el televisor tapado con "No se pudo
+  leer el estado del tablero".
+- Antes de dar por bueno un cambio de layout, medir con `tests_ui/medir_ui.js`
+  en 1920×1080, 1366×768 y `?tv=1`.
+
 ### Vista de turbinas en el tablero
 
-El dashboard tiene dos pestañas: **Planta** (todo lo anterior) y **Turbinas**.
 Puntos del front que conviene no deshacer:
 
 - **Sondeo, no SSE.** La vista consulta `/api/v1/turbinas/<maq>/actual` cada
-  `CFG.interval` y **solo mientras la pestaña está visible** (además se corta si
+  `CFG.interval` y **solo con Turbinas o Resumen a la vista** (el Resumen
+  muestra el techo de TG3; además se corta si
   la pestaña del navegador pasa a segundo plano). No tiene sentido consultar
   cada 5 s algo que nadie mira.
 - **Las tarjetas se actualizan en el lugar, no se reconstruyen.** `turbShell()`
@@ -343,7 +372,9 @@ algo similar reaparece, acá está el diagnóstico:
   para configurar el proxy en el IPFire. Lo crítico para el SSE:
   `proxy_buffering off` en `location /api/stream`, si no las actualizaciones en
   vivo se retrasan o no llegan.
-- **Forma final del tablero:** el trabajo de UI sigue en curso. Últimos cambios:
+- **Forma final del tablero:** ver "El tablero: pestañas, modo pantalla y modo
+  TV" más arriba y `docs/PLAN_INTERFAZ.md` (falta probarlo en el televisor
+  real). Cambios anteriores:
   selector de ventana del trend (1h/6h/12h/24h), filtro de generadores detenidos
   y **detalle histórico por celda**: al hacer clic en una fila de la tabla de
   distribución o en una celda del unifilar se abre un modal (`#feederDetail`) con
@@ -351,7 +382,7 @@ algo similar reaparece, acá está el diagnóstico:
   (una consulta trae P/Q/Imáx/U; el selector de magnitud alterna sin re-consultar,
   el de ventana sí re-consulta). En modo demo el modal avisa que el histórico
   requiere backend. Los generadores siguen usando su tarjeta (clic en el unifilar
-  hace scroll a la card), no el modal.
+  lleva a la pestaña Generación y resalta la tarjeta), no el modal.
 - **Histórico viejo con spikes:** las muestras espurias guardadas antes del filtro
   del pie de máquina siguen en `gen_sample`. El front no las dibuja (corta la
   línea en <=0.05 MW), pero si se quiere limpiar de verdad, correr un UPDATE.

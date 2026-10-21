@@ -6,6 +6,23 @@
 <title>CDC · CERG — Monitor de Generación y Distribución</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script>
+/* Modo pantalla y modo TV ANTES del primer dibujo, para que no haya un salto
+   de diseño al cargar. Ver "Modo pantalla" y "Modo TV" en el CSS. */
+(function(){
+  var r = document.documentElement;
+  if(new URLSearchParams(location.search).get("tv") === "1"){
+    r.classList.add("tv", "pantalla");
+    // Ancho de diseño fijo de 1920: un televisor que le reporta a la página
+    // 960×540 (densidad 2) dibuja exactamente lo mismo que uno de 1920×1080,
+    // escalado. En el WebView de Android requiere useWideViewPort (la app
+    // CergCdcTv lo activa).
+    document.querySelector('meta[name="viewport"]').setAttribute("content", "width=1920");
+  }
+  else if(matchMedia("(min-width:1100px) and (min-height:600px) and (orientation:landscape)").matches)
+    r.classList.add("pantalla");
+})();
+</script>
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -326,6 +343,9 @@ dialog#cfg input, dialog#cfg select, dialog#monitor input{
   border-radius:8px; padding:8px 10px; font-family:var(--font-mono); font-size:var(--fs-sm);
 }
 dialog#cfg .row, dialog#monitor .row{display:flex; gap:10px; justify-content:flex-end; margin-top:18px}
+dialog#cfg label.chk{display:flex; gap:9px; align-items:flex-start; color:var(--text); margin-top:16px; line-height:1.4}
+dialog#cfg label.chk input{width:auto; margin-top:3px}
+dialog#cfg label.chk small{display:block; color:var(--muted); font-size:var(--fs-xs)}
 
 /* ---------- Monitor de conexiones ---------- */
 .mon-note{font-size:var(--fs-sm); color:var(--muted); margin-bottom:6px}
@@ -491,7 +511,8 @@ table.alm-hist td{vertical-align:top}
    es lo habitual, y justo cuando más importa verlos) los rótulos arriba se
    pisan y no se lee ninguno. */
 .techo-bar .mark.lim::after{top:auto; bottom:-15px}
-.techo-scale{display:flex; justify-content:space-between;
+/* margen arriba: deja lugar al rótulo del límite que va bajo la barra */
+.techo-scale{display:flex; justify-content:space-between; margin-top:1.1rem;
   font-family:var(--font-mono); font-size:var(--fs-xs); color:var(--faint)}
 .techo-nums{
   display:grid; gap:8px; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr));
@@ -536,77 +557,113 @@ footer{
   color:var(--faint); font-size:var(--fs-xs); display:flex; gap:14px; flex-wrap:wrap;
 }
 /* =====================================================================
-   Modo pantalla: desde 1100×600 en horizontal, la página ocupa EXACTAMENTE
-   la ventana y cada pestaña reparte su alto, sin scroll de página. Es el
-   diseño para el televisor y para un monitor del CDC; en ventanas chicas y
-   en teléfono sigue siendo una página que se desplaza, como antes.
+   Modo pantalla (html.pantalla): la página ocupa EXACTAMENTE la ventana y
+   cada pestaña reparte su alto, sin scroll de página. Es el diseño para el
+   televisor y para un monitor del CDC; en ventanas chicas y en teléfono sigue
+   siendo una página que se desplaza, como antes. La clase la pone un script
+   del <head> desde 1100×600 en horizontal, o siempre en modo TV (un televisor
+   puede reportar 960×540 y tiene que verse igual).
    Si algo no entrara, la vista se desplaza por dentro (overflow:auto) en vez
    de cortar contenido.
    ===================================================================== */
-@media (min-width:1100px) and (min-height:600px) and (orientation:landscape){
-  body{height:100vh; height:100dvh; display:flex; flex-direction:column; overflow:hidden}
-  header, .banner{flex:none}
-  .banner.show{margin-bottom:4px}
-  main{flex:1 1 auto; min-height:0; width:100%; display:flex; flex-direction:column;
-    padding-top:clamp(8px, 1.4vh, 20px); padding-bottom:clamp(8px, 1.4vh, 20px)}
-  footer{display:none}
-  section{margin-bottom:0}
-  .sec-head{margin-bottom:clamp(6px, 1vh, 12px)}
+html.pantalla body{height:100vh; height:100dvh; display:flex; flex-direction:column; overflow:hidden}
+html.pantalla header, html.pantalla .banner{flex:none}
+html.pantalla .banner.show{margin-bottom:4px}
+html.pantalla main{flex:1 1 auto; min-height:0; width:100%; display:flex; flex-direction:column;
+  padding-top:clamp(8px, 1.4vh, 20px); padding-bottom:clamp(8px, 1.4vh, 20px)}
+html.pantalla footer{display:none}
+html.pantalla section{margin-bottom:0}
+html.pantalla .sec-head{margin-bottom:clamp(6px, 1vh, 12px)}
 
-  /* KPI compartidas: una franja baja, que deja el alto para la pestaña */
-  .kpis{flex:none; margin-bottom:clamp(8px, 1.4vh, 18px); gap:10px}
-  .kpis .kpi{padding:.55rem .9rem}
-  .kpis .kpi .val{font-size:var(--fs-xl); margin-top:1px}
-  .kpis .kpi .sub{margin-top:0}
+/* KPI compartidas: una franja baja, que deja el alto para la pestaña */
+html.pantalla .kpis{flex:none; margin-bottom:clamp(8px, 1.4vh, 18px); gap:10px}
+html.pantalla .kpis .kpi{padding:.55rem .9rem}
+html.pantalla .kpis .kpi .val{font-size:var(--fs-xl); margin-top:1px}
+html.pantalla .kpis .kpi .sub{margin-top:0}
 
-  .view{flex:1 1 auto; min-height:0; overflow:auto}
-  .view:not([hidden]){display:flex; flex-direction:column; gap:clamp(8px, 1.4vh, 18px)}
+html.pantalla .view{flex:1 1 auto; min-height:0; overflow:auto}
+html.pantalla .view:not([hidden]){display:flex; flex-direction:column; gap:clamp(8px, 1.4vh, 18px)}
 
-  /* Paneles que crecen: ocupan el alto que sobra en su pestaña */
-  .grow{flex:1 1 auto; min-height:0; display:flex; flex-direction:column}
-  .grow > .panel{flex:1 1 auto; min-height:0; display:flex; flex-direction:column}
-  .trend-panel canvas.trend-cv{flex:1 1 auto; height:0; min-height:100px}
+/* Paneles que crecen: ocupan el alto que sobra en su pestaña */
+html.pantalla .grow{flex:1 1 auto; min-height:0; display:flex; flex-direction:column}
+html.pantalla .grow > .panel{flex:1 1 auto; min-height:0; display:flex; flex-direction:column}
+html.pantalla .trend-panel canvas.trend-cv{flex:1 1 auto; height:0; min-height:100px}
 
-  /* Resumen */
-  .rs-kpis, .rs-gens{margin-bottom:0}
-  .rs-kpi .val{font-size:clamp(2rem, 4.2vh, 3.6rem)}
-  .rs-gen .pw{font-size:clamp(1.9rem, 4vh, 3.4rem)}
+/* Resumen */
+html.pantalla .rs-kpis, html.pantalla .rs-gens{margin-bottom:0}
+html.pantalla .rs-kpi .val{font-size:clamp(2rem, 4.2vh, 3.6rem)}
+html.pantalla .rs-gen .pw{font-size:clamp(1.9rem, 4vh, 3.4rem)}
 
-  /* Unifilar: el diagrama se ajusta al alto Y al ancho disponibles */
-  #viewUnifilar .diagram-wrap{flex:1 1 auto; min-height:0; overflow:hidden}
-  #viewUnifilar .diagram-wrap svg{width:100%; height:100%}
+/* Unifilar: el diagrama se ajusta al alto Y al ancho disponibles */
+html.pantalla #viewUnifilar .diagram-wrap{flex:1 1 auto; min-height:0; overflow:hidden}
+html.pantalla #viewUnifilar .diagram-wrap svg{width:100%; height:100%}
 
-  /* Distribución: las 22 celdas en una pantalla; la tabla se desplaza por
-     dentro si la ventana es muy baja */
-  #viewDistribucion .tbl-wrap{overflow:auto}
-  #viewDistribucion tbody td{padding-top:clamp(2px, .42vh, 8px); padding-bottom:clamp(2px, .42vh, 8px)}
-  #viewDistribucion thead th{position:sticky; top:0; background:var(--panel); z-index:1}
+/* Distribución: las 22 celdas en una pantalla; la tabla se desplaza por
+   dentro si la ventana es muy baja */
+html.pantalla #viewDistribucion .tbl-wrap{overflow:auto}
+html.pantalla #viewDistribucion tbody td{padding-top:clamp(2px, .42vh, 8px); padding-bottom:clamp(2px, .42vh, 8px)}
+html.pantalla #viewDistribucion thead th{position:sticky; top:0; background:var(--panel); z-index:1}
 
-  /* Alarmas: el historial se desplaza dentro de su panel */
-  #viewAlarmas .tbl-wrap{overflow:auto}
-  #viewAlarmas thead th{position:sticky; top:0; background:var(--panel); z-index:1}
+/* Alarmas: el historial se desplaza dentro de su panel */
+html.pantalla #viewAlarmas .tbl-wrap{overflow:auto}
+html.pantalla #viewAlarmas thead th{position:sticky; top:0; background:var(--panel); z-index:1}
 
-  /* Generación: tarjetas compactas para dejarle alto a la tendencia */
-  .gen-card{padding:.7rem .9rem}
-  .gen-card .pw{font-size:clamp(1.7rem, 3.6vh, 2.7rem)}
-  .gen-card .meterbar{margin:6px 0 8px}
-  .gen-card .kv{gap:1px 14px}
-  .gen-card .flags{margin-top:6px}
+/* Generación: tarjetas compactas para dejarle alto a la tendencia */
+html.pantalla .gen-card{padding:.7rem .9rem}
+html.pantalla .gen-card .pw{font-size:clamp(1.7rem, 3.6vh, 2.7rem)}
+html.pantalla .gen-card .meterbar{margin:6px 0 8px}
+html.pantalla .gen-card .kv{gap:1px 14px}
+html.pantalla .gen-card .flags{margin-top:6px}
 
-  /* Turbinas: cifras del techo en 4 columnas (dos filas justas para las 8)
-     y márgenes más cortos entre bloques */
-  .techo-nums{grid-template-columns:repeat(4, 1fr)}
-  .tsvg-wrap{margin:2px 0 8px}
-  .techo{margin-bottom:10px}
-  .turb-sub{margin:10px 0 6px}
-  details.turb-raw{margin-top:10px; padding-top:8px}
-}
+/* Turbinas: cifras del techo en 4 columnas (dos filas justas para las 8)
+   y márgenes más cortos entre bloques */
+html.pantalla .techo-nums{grid-template-columns:repeat(4, 1fr)}
+html.pantalla .tsvg-wrap{margin:2px 0 8px}
+html.pantalla .techo{margin-bottom:10px}
+html.pantalla .turb-sub{margin:10px 0 6px}
+html.pantalla details.turb-raw{margin-top:10px; padding-top:8px}
+
 /* Turbinas: las dos máquinas lado a lado cuando hay ancho para que el esquema
    se lea; por debajo, una debajo de la otra (y la pestaña se desplaza). */
-@media (min-width:1600px) and (min-height:600px) and (orientation:landscape){
-  #turbList{display:grid; gap:clamp(10px, 1.2vw, 20px); align-items:start; grid-template-columns:1fr 1fr}
-  #turbList .turb-card{margin-bottom:0}
+@media (min-width:1600px){
+  html.pantalla #turbList{display:grid; gap:clamp(10px, 1.2vw, 20px); align-items:start; grid-template-columns:1fr 1fr}
+  html.pantalla #turbList .turb-card{margin-bottom:0}
 }
+
+/* =====================================================================
+   Modo TV (?tv=1): pantalla de pared que se mira a varios metros. Todo
+   escala con el ALTO de la ventana (1 rem = 1,75 vh, ~19 px a 1080 de alto):
+   se ve igual en un televisor que reporta 1920×1080 que en uno que reporta
+   960×540. Sin ayudas de mouse; las turbinas siempre lado a lado.
+   ===================================================================== */
+html.tv{font-size:1.75vh; cursor:none}
+html.tv .hint-mouse{display:none}
+html.tv .tabs{order:2; flex-basis:auto}
+html.tv #turbList{display:grid; gap:1.2vw; align-items:start; grid-template-columns:1fr 1fr}
+html.tv #turbList .turb-card{margin-bottom:0}
+/* Turbinas en TV: fuera lo que no se lee a distancia (tags crudos, la nota
+   larga del techo, que sigue en escritorio) y el título que repite la pestaña */
+html.tv details.turb-raw, html.tv .techo-nota, html.tv #viewTurbinas .sec-head{display:none}
+html.tv .tsvg .lbl, html.tv .tsvg .part, html.tv .tsvg .unit{font-size:14px}
+html.tv .tsvg .val{font-size:19px}
+
+/* Sin datos en vivo (solo modo TV): tapa todo, nunca números viejos ni
+   simulados en una pantalla que se mira de lejos. */
+.tv-sin-datos{
+  position:fixed; inset:0; z-index:50; background:rgba(11,18,32,.97);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:1.2rem; text-align:center; padding:6vh 6vw;
+}
+.tv-sin-datos[hidden]{display:none}
+.tv-sin-datos .marca{font-family:var(--font-display); font-weight:700; letter-spacing:.08em;
+  color:var(--gen); font-size:var(--fs-xl); text-transform:uppercase}
+.tv-sin-datos .t{font-family:var(--font-display); font-weight:700; color:var(--warn);
+  font-size:5.5vh; letter-spacing:.04em; text-transform:uppercase}
+.tv-sin-datos .d{color:var(--text); font-size:2.4vh; line-height:1.5; max-width:60ch}
+
+/* Rotación de pestañas: indicador y pausa en la barra de estado */
+.pill.rot{cursor:pointer; background:none}
+.pill.rot[aria-pressed="false"] b{color:var(--warn)}
 
 /* En pantallas angostas el unifilar, la tabla y el esquema de turbina NO se
    achican hasta lo ilegible: conservan un ancho mínimo y se desplazan de
@@ -647,6 +704,8 @@ footer{
       <span class="pill"><span class="dot" id="stateDot"></span><span id="stateTxt">iniciando…</span></span>
       <span class="pill">act. <b id="lastUpd">—</b></span>
       <span class="pill" id="clock">—</span>
+      <button class="pill rot" id="btnRot" type="button" hidden aria-pressed="true"
+              title="Rotación automática de pestañas: clic (u OK en el control) para pausarla o reanudarla">⟳ <b id="rotTxt">—</b></button>
       <button class="icon-btn" id="btnCfg" title="Configuración" aria-label="Configuración">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
@@ -761,7 +820,7 @@ footer{
     <div class="sec-head">
       <h2 id="hUnifilar">Unifilar de barras 13,2 kV</h2>
       <div class="rule"></div>
-      <span class="note">clic en una celda para ver su histórico</span>
+      <span class="note hint-mouse">clic en una celda para ver su histórico</span>
     </div>
     <div class="panel">
       <div class="bus-summary" id="busSummary"></div>
@@ -888,6 +947,12 @@ footer{
   <span id="ftInfo"></span>
 </footer>
 
+<div class="tv-sin-datos" id="tvSinDatos" role="alert" hidden>
+  <div class="marca">CERG · CDC</div>
+  <div class="t" id="tvSinDatosT">Conectando…</div>
+  <div class="d" id="tvSinDatosD"></div>
+</div>
+
 <dialog id="cfg">
   <h3>Configuración</h3>
   <label for="cfgBase">URL del servidor de monitoreo (vacío = mismo servidor)</label>
@@ -899,6 +964,9 @@ footer{
     <option value="10000">10 segundos</option>
     <option value="30000">30 segundos</option>
   </select>
+  <label class="chk"><input type="checkbox" id="cfgRotar">
+    <span>Rotar pestañas automáticamente
+      <small id="cfgRotarNota">Resumen 30 s → Unifilar 15 s → Turbinas 15 s. Queda recordado en este equipo.</small></span></label>
   <button class="btn" id="btnMonitor" style="width:100%; margin-top:16px">Monitor de conexiones…</button>
   <div class="row">
     <button class="btn" id="cfgCancel">Cancelar</button>
@@ -981,6 +1049,15 @@ function loadCfg(){
 }
 function saveCfg(c){ try{ localStorage.setItem("cdc_cfg", JSON.stringify(c)); }catch(e){} }
 let CFG = loadCfg();
+
+/* Modo TV (?tv=1) y modo pantalla: las clases las pone el script del <head>
+   antes del primer dibujo; acá solo se sigue el cambio de tamaño. */
+const TV = document.documentElement.classList.contains("tv");
+const MQ_PANTALLA = matchMedia("(min-width:1100px) and (min-height:600px) and (orientation:landscape)");
+MQ_PANTALLA.addEventListener("change", () => {
+  document.documentElement.classList.toggle("pantalla", TV || MQ_PANTALLA.matches);
+  renderTrend();
+});
 
 /* ---------------- Utilidades ---------------- */
 const $ = (s, el=document) => el.querySelector(s);
@@ -1149,16 +1226,20 @@ function applySnapshot(snap){
   state.snapBuses = snap.buses || null;
   state.mode = "live";
   state.lastOk = snap.ts ? new Date(snap.ts) : new Date();
+  state.rxAt = Date.now();   // reloj local: cuándo LLEGÓ, no cuándo se tomó
   state.everConnected = true;
   state.failCount = 0;
   renderAll();
 }
 
-/* Carga inicial del trend histórico (el gráfico arranca lleno, no vacío). */
-async function loadTrendHistory(){
+/* Carga inicial del trend histórico (el gráfico arranca lleno, no vacío).
+   Con margen amplio y reintentos: en un equipo lento (un televisor modesto)
+   los 8 s por defecto no alcanzan mientras la página arranca, y sin esto el
+   gráfico queda solo con lo que va llegando en vivo. */
+async function loadTrendHistory(intento = 1){
   try{
     const range = CFG.trendRange || 8*3600;
-    const data = await fetchJSON(`${API}/api/trend?range=${range}`);
+    const data = await fetchJSON(`${API}/api/trend?range=${range}`, 30000);
     const times = data.ts || [];
     state.history = times.map((t, i) => {
       const gensP = {};
@@ -1166,7 +1247,10 @@ async function loadTrendHistory(){
       return { t: new Date(t).getTime(), gens: gensP };
     });
     if(state.history.length) renderTrend();
-  }catch(e){ /* si no hay histórico, el trend se llena en vivo */ }
+  }catch(e){
+    // Mientras tanto el trend se llena en vivo; se reintenta un par de veces.
+    if(intento < 3) setTimeout(()=>loadTrendHistory(intento + 1), 15000);
+  }
 }
 
 /* Empuja el snapshot vigente al buffer del trend en vivo. El recorte es por
@@ -1233,7 +1317,7 @@ async function bootstrap(){
   }catch(e){
     state.failCount++;  // cuenta hacia el fallback a demo
   }
-  await loadTrendHistory();
+  loadTrendHistory();   // sin await: la conexión en vivo no espera al histórico
   connectStream();
   // Si ni el state inicial respondió, no esperamos indefinidamente: damos un
   // margen corto al SSE y si tampoco conecta, entramos en demo.
@@ -1246,6 +1330,7 @@ async function bootstrap(){
 
 /* ---------------- Modo demostración ---------------- */
 function startDemo(){
+  if(TV){ esperarServidorTV(); return; }
   if(state.mode === "demo") return;
   if(evtSource){ try{ evtSource.close(); }catch(e){} evtSource = null; }
   state.mode = "demo";
@@ -1260,6 +1345,22 @@ function startDemo(){
       }).catch(()=>{});
     }, CFG.interval);
   }
+}
+
+/* En modo TV no hay datos simulados: una pantalla de pared que se mira de
+   lejos no puede mostrar números creíbles e inventados. Se sigue intentando
+   el servidor real y, mientras tanto, la capa "sin datos" tapa todo. */
+function esperarServidorTV(){
+  if(evtSource){ try{ evtSource.close(); }catch(e){} evtSource = null; }
+  if(state.everConnected){ state.mode = "lost"; renderStatus(); }
+  actualizarSinDatosTV();
+  if(state._tvRetry) return;
+  state._tvRetry = setInterval(()=>{
+    fetchJSON(`${API}/api/state`).then(snap=>{
+      clearInterval(state._tvRetry); state._tvRetry = null;
+      applySnapshot(snap); connectStream();
+    }).catch(()=>{});
+  }, CFG.interval);
 }
 
 function jitter(v, pct=0.02){ return v * (1 + (Math.random()*2-1)*pct); }
@@ -1483,12 +1584,7 @@ function renderDiagram(){
     const pv = el("text", { x, y:104, "text-anchor":"middle", "font-size":"15px",
       "font-family":"var(--font-mono)", fill: g.running ? "var(--gen)" : "var(--faint)",
       "paint-order":"stroke", stroke:"var(--bg)", "stroke-width":"4px" });
-    pv.appendChild(txt(g.running ? `${fmtMW(g.pMW)} MW` : "—")); grp.appendChild(pv);
-    if(g.name){
-      const gnm = el("text", { x, y:121, "text-anchor":"middle", "font-size":12.5,
-        "font-family":"var(--font-body)", fill:"var(--muted)" });
-      gnm.appendChild(txt(truncName(g.name))); grp.appendChild(gnm);
-    }
+    pv.appendChild(txt(g.running ? `${fmtMW(g.pMW)} MW` : "—"));
     /* bajada + interruptor: cruza la barra superior solo si el destino es la barra inferior */
     const crosses = busY === bottomY ? [topY] : [];
     grp.appendChild(el("path", { d: vPath(x, 77, busY, crosses),
@@ -1496,6 +1592,15 @@ function renderDiagram(){
       "stroke-dasharray": g.closed ? "none" : "4 4" }));
     grp.appendChild(el("circle", { cx:x, cy:busY, r:3.2, fill: g.closed ? color : "var(--off)" }));
     grp.appendChild(breakerSq(x, 140, g.out ? "out" : (g.closed ? "closed" : "open"), color));
+    /* Potencia y nombre DESPUÉS de la bajada, con halo: la línea pasa por
+       detrás del texto en vez de tacharlo. */
+    grp.appendChild(pv);
+    if(g.name){
+      const gnm = el("text", { x, y:121, "text-anchor":"middle", "font-size":12.5,
+        "font-family":"var(--font-body)", fill:"var(--muted)",
+        "paint-order":"stroke", stroke:"var(--bg)", "stroke-width":"4px" });
+      gnm.appendChild(txt(truncName(g.name))); grp.appendChild(gnm);
+    }
     grp.addEventListener("click", ()=>focusCard(`gen-${g.id}`));
     grp.addEventListener("keydown", e=>{ if(e.key==="Enter"||e.key===" "){e.preventDefault(); focusCard(`gen-${g.id}`);} });
     svg.appendChild(grp);
@@ -1724,7 +1829,11 @@ function drawTrend(cv){
   const tFirst = H[0].t, tLast = H[H.length-1].t;
   const spanMs = Math.max(1, tLast - tFirst);
   // Formato: solo hora:min para ventanas <= 24h
-  const fmtTick = ms => new Date(ms).toLocaleTimeString("es-AR", { hour:"2-digit", minute:"2-digit", hourCycle:"h23" });
+  // Con pocos minutos de historia (recién cargado) se agregan los segundos:
+  // si no, todas las marcas dicen la misma hora:minuto.
+  const conSeg = spanMs < 10 * 60 * 1000;
+  const fmtTick = ms => new Date(ms).toLocaleTimeString("es-AR",
+    { hour:"2-digit", minute:"2-digit", ...(conSeg ? { second:"2-digit" } : {}), hourCycle:"h23" });
   const TICKS = w > 1100 ? 8 : 4;
   ctx.fillStyle = "rgba(115,136,172,.7)";
   for(let k=0;k<=TICKS;k++){
@@ -2265,6 +2374,8 @@ function renderFeederChart(){
 setInterval(()=>{
   $("#clock").textContent = new Date().toLocaleTimeString("es-AR");
   if(state.mode === "lost" && state.lastOk) $("#staleAge").textContent = "hace " + ageTxt(state.lastOk);
+  actualizarSinDatosTV();
+  tickRotacion();
 }, 1000);
 
 window.addEventListener("resize", ()=>{
@@ -2277,6 +2388,9 @@ const dlg = $("#cfg");
 $("#btnCfg").addEventListener("click", ()=>{
   $("#cfgBase").value = CFG.base;
   $("#cfgInt").value = String(CFG.interval);
+  $("#cfgRotar").checked = rot.activa;
+  $("#cfgRotar").disabled = rot.fijadaPorUrl;
+  if(rot.fijadaPorUrl) $("#cfgRotarNota").textContent = "Fijado por la dirección (?rotar=…): se cambia desde ahí.";
   dlg.showModal();
 });
 $("#cfgCancel").addEventListener("click", ()=>dlg.close());
@@ -2285,6 +2399,7 @@ $("#cfgSave").addEventListener("click", ()=>{
   const interval = parseInt($("#cfgInt").value, 10) || 5000;
   CFG = { ...CFG, base, interval };
   saveCfg(CFG);
+  if(!rot.fijadaPorUrl){ try{ localStorage.setItem("cdc_rotar", $("#cfgRotar").checked ? "1" : "0"); }catch(e){} }
   state.mode = "boot"; state.failCount = 0; state.everConnected = false;
   if(state._demoTimer){ clearInterval(state._demoTimer); state._demoTimer = null; }
   dlg.close();
@@ -2476,7 +2591,9 @@ function svgTurbina(d){
 
   const partes = [
     [62,"Admisión"], [206,"Compresor"], [366,"Combustión"],
-    [472,"Turbina GG"], [602,"Turbina de potencia"], [800,"Generador"]
+    // "Turbina libre" = turbina de potencia libre (la de NPT). El nombre largo
+    // no entra al lado de "Turbina GG" con la letra del modo TV.
+    [472,"Turbina GG"], [602,"Turbina libre"], [800,"Generador"]
   ];
 
   const callout = (c, yl, yv) => `
@@ -2844,9 +2961,10 @@ const VISTAS = ["resumen", "unifilar", "generacion", "distribucion", "turbinas",
 const capVista = v => v[0].toUpperCase() + v.slice(1);
 let vistaActual = null;
 
-function setView(name, { recordar = true } = {}){
+function setView(name, { recordar = true, manual = true } = {}){
   if(!VISTAS.includes(name)) name = "resumen";
   vistaActual = name;
+  if(manual) rotacionPorCambioManual();
   VISTAS.forEach(v => {
     const on = v === name;
     $(`#view${capVista(v)}`).hidden = !on;
@@ -2887,6 +3005,113 @@ document.addEventListener("visibilitychange", ()=>{
   if(vistaActual === "alarmas") startAlmHist();
 });
 
+/* ---------------- Rotación de pestañas ----------------
+   Para la pantalla de pared: Resumen 30 s → Unifilar 15 s → Turbinas 15 s.
+   Activa por defecto en modo TV. Se deshabilita:
+     - con ?rotar=0 en la dirección (fijo para ese equipo),
+     - con el botón ⟳ de la barra u OK en el control remoto, o
+     - con la casilla de Configuración (las dos últimas quedan recordadas).
+   ?rotar=1 la activa fuera del modo TV y ?rotar=resumen:30,unifilar:20 fija
+   pestañas y segundos. Un cambio de pestaña a mano la demora 2 minutos. */
+const ROT_DEFECTO = [["resumen", 30], ["unifilar", 15], ["turbinas", 15]];
+const ROT_ESPERA_MANUAL_S = 120;
+const rot = { lista: ROT_DEFECTO, activa: false, fijadaPorUrl: false, idx: -1, restante: 0, espera: 0 };
+
+function configurarRotacion(){
+  const q = new URLSearchParams(location.search).get("rotar");
+  let guardada = null;
+  try{ guardada = localStorage.getItem("cdc_rotar"); }catch(e){}
+  if(q !== null){
+    rot.fijadaPorUrl = true;
+    rot.activa = q !== "0";
+    if(rot.activa && q !== "1"){
+      const lista = q.split(",").map(x => x.split(":"))
+        .filter(([v]) => VISTAS.includes(v))
+        .map(([v, seg]) => [v, Math.max(5, parseInt(seg, 10) || 15)]);
+      if(lista.length) rot.lista = lista;
+    }
+  } else {
+    rot.activa = guardada !== null ? guardada === "1" : TV;
+  }
+  // El botón se muestra donde la rotación tiene sentido; con ?rotar=0 no.
+  $("#btnRot").hidden = !(TV || rot.activa) || q === "0";
+  if(rot.activa) arrancarRotacion();
+  pintarRotacion();
+}
+function arrancarRotacion(){
+  rot.espera = 0;
+  rot.idx = rot.lista.findIndex(([v]) => v === vistaActual);
+  if(rot.idx < 0){ rot.idx = 0; setView(rot.lista[0][0], { recordar:false, manual:false }); }
+  rot.restante = rot.lista[rot.idx][1];
+}
+function rotacionPorCambioManual(){
+  if(!rot.activa) return;
+  rot.espera = ROT_ESPERA_MANUAL_S;
+  rot.idx = rot.lista.findIndex(([v]) => v === vistaActual);   // -1: sigue por la primera
+  rot.restante = 0;
+}
+function alternarRotacion(){
+  rot.activa = !rot.activa;
+  if(!rot.fijadaPorUrl){ try{ localStorage.setItem("cdc_rotar", rot.activa ? "1" : "0"); }catch(e){} }
+  if(rot.activa) arrancarRotacion();
+  pintarRotacion();
+}
+function tickRotacion(){
+  if(!rot.activa || document.querySelector("dialog[open]")) return pintarRotacion();
+  if(rot.espera > 0){ rot.espera--; return pintarRotacion(); }
+  if(--rot.restante <= 0){
+    rot.idx = (rot.idx + 1) % rot.lista.length;
+    setView(rot.lista[rot.idx][0], { recordar:false, manual:false });
+    rot.restante = rot.lista[rot.idx][1];
+  }
+  pintarRotacion();
+}
+function pintarRotacion(){
+  const b = $("#btnRot");
+  if(b.hidden) return;
+  b.setAttribute("aria-pressed", String(rot.activa));
+  $("#rotTxt").textContent = !rot.activa ? "rotación en pausa"
+    : rot.espera > 0 ? `retoma en ${rot.espera} s` : `${rot.restante} s`;
+}
+$("#btnRot").addEventListener("click", alternarRotacion);
+
+/* Control remoto (modo TV): ← → cambian de pestaña desde cualquier lado;
+   OK, si no hay un botón con el foco, pausa o reanuda la rotación. */
+if(TV) document.addEventListener("keydown", e => {
+  if(document.querySelector("dialog[open]")) return;
+  const enBarra = e.target.closest && e.target.closest(".tabs-inner");
+  if((e.key === "ArrowRight" || e.key === "ArrowLeft") && !enBarra){
+    const i = VISTAS.indexOf(vistaActual);
+    setView(VISTAS[(i + (e.key === "ArrowRight" ? 1 : -1) + VISTAS.length) % VISTAS.length]);
+    e.preventDefault();
+  } else if((e.key === "Enter" || e.key === " ") && e.target === document.body){
+    alternarRotacion();
+    e.preventDefault();
+  }
+});
+
+/* Capa "sin datos" del modo TV: sin datos en vivo, o datos que no avanzan
+   hace más de un minuto, tapan la pantalla con el motivo. */
+function actualizarSinDatosTV(){
+  if(!TV) return;
+  const capa = $("#tvSinDatos");
+  const edad = state.rxAt ? (Date.now() - state.rxAt) / 1000 : Infinity;
+  const vivo = state.mode === "live" && edad <= 60;
+  capa.hidden = vivo;
+  if(vivo) return;
+  const ultimo = state.lastOk ? ` Último dato: ${state.lastOk.toLocaleTimeString("es-AR")}.` : "";
+  if(!state.everConnected && state.mode !== "lost"){
+    $("#tvSinDatosT").textContent = "Conectando…";
+    $("#tvSinDatosD").textContent = "Esperando el primer dato del servidor de monitoreo.";
+  } else if(state.mode === "live"){
+    $("#tvSinDatosT").textContent = "Sin datos nuevos";
+    $("#tvSinDatosD").textContent = "El servidor no envía datos nuevos: el SCADA o el colector pueden estar detenidos." + ultimo;
+  } else {
+    $("#tvSinDatosT").textContent = "Sin datos en vivo";
+    $("#tvSinDatosD").textContent = "Se perdió la conexión con el servidor de monitoreo. Reintentando…" + ultimo;
+  }
+}
+
 /* ---------------- Arranque ---------------- */
 initRangeSelector();
 bootstrap();
@@ -2895,7 +3120,9 @@ if(!VISTAS.includes(_vista)){
   try{ _vista = localStorage.getItem("cdc_vista") || ""; }catch(e){ _vista = ""; }
 }
 // Sin elección previa, o con la vista vieja "planta", abre el Resumen.
-setView(VISTAS.includes(_vista) ? _vista : "resumen");
+setView(VISTAS.includes(_vista) ? _vista : "resumen", { manual:false });
+configurarRotacion();
+actualizarSinDatosTV();
 </script>
 </body>
 </html>

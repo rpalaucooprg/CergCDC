@@ -16,9 +16,9 @@ Campos opcionales, para las celdas de otros centros de distribución:
     celda es del CDC. La fuente de los centros NO trae ese dato.
   - "rol": fuerza el tipo de celda ("entrada", "alim", "aux", "acople") cuando
     las reglas del SCADA no alcanzan. Una "entrada" es la línea que ALIMENTA
-    el centro (D7, 33 kV, en Barrancas): su potencia no se suma a la
-    distribuida, porque es la misma energía que después sale por los
-    alimentadores.
+    el centro, aunque su interruptor esté en otro lado: D7 está en la usina y
+    protege el cable de 33 kV que va a Barrancas. Su potencia no se suma a la
+    distribuida, porque es la misma energía que después sale por A20–A23.
 """
 from __future__ import annotations
 

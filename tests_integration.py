@@ -359,14 +359,15 @@ def run_centros():
     kinds = {f["id"]: f["kind"] for f in b["celdas"]}
     assert kinds["D7"] == "entrada" and kinds["A20"] == "alim", kinds
     assert all(f["centro"] == "Barrancas" for f in b["celdas"])
-    print(f"  OK: Barrancas con {ids}; D7 es la entrada")
+    print(f"  OK: Barrancas con {ids}; D7 (33 kV, sale de la usina) es la entrada")
 
     print("\n=== Centros: totales sin contar dos veces la energía ===")
     t = b["totales"]
     assert t["entradaMW"] == 3.005, t["entradaMW"]
     assert round(t["distMW"], 3) == 2.959, t["distMW"]    # A20 + A21; A22/A23 abiertas
-    # Lo que entra por D7 menos lo que sale por los alimentadores: pérdidas de
-    # transformación + medición. Si alguien suma la entrada, esto se dispara.
+    # Lo que entra por D7 menos lo que sale por los alimentadores: pérdidas del
+    # cable de 33 kV y de los reductores, más medición. Si alguien suma la
+    # entrada a la distribución, esto se dispara.
     assert 0 < t["diff"] < 0.1, t["diff"]
     assert t["feedersOn"] == 2 and t["feedersTotal"] == 4, t
     # La tensión es la de 13,2 kV: D7 está en 33 kV y no se promedia con ellas.

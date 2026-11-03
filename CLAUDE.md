@@ -199,14 +199,18 @@ se normalizan con `norm_feeder`. Hoy: **Barrancas**, con `D7` y `A20`–`A23`.
   `celdas.json` no conoce queda en `sin_asignar` con aviso en el log, y una con
   un Id que `celdas.json` da como del CDC se descarta (los Id son únicos en toda
   la red y el histórico se guarda por Id).
-- **D7 es la ENTRADA de Barrancas, no un alimentador.** Está en 33 kV (`vll`
-  ~33,9) y su potencia es la suma de A20+A21 más ~0,05 MW de pérdidas de
-  transformación. Va con `"rol": "entrada"` en `celdas.json` y los totales no
-  la suman a `distMW`: sería contar dos veces la misma energía.
-- **No va en el snapshot del CDC, a propósito.** D7 muy probablemente sale del
-  propio CDC (A17 "CGT 33K"): sumar Barrancas a la distribución del CDC
-  duplicaría potencia. Además, que esta fuente falle no frena el SCADA. Tiene
-  su propia tabla de estado (`centro_estado`) y su propio bloque en el poller.
+- **Topología (confirmada por el CDC):** A17 (13,2 kV) → 2 elevadores
+  13,2/33 kV en paralelo → **D7, en la usina**, que protege el cable de 33 kV
+  → 2 reductores 33/13,2 kV en Barrancas → A20–A23 (alimentadores de 13,2 kV).
+  Medido: A17 ≈ D7, y D7 − (A20…A23) ≈ 0,05 MW (cable + reductores).
+- **D7 es la entrada de Barrancas en el modelo**, aunque su interruptor esté
+  en la usina: va con `"centro": "Barrancas", "rol": "entrada"` en
+  `celdas.json` y los totales no la suman a `distMW` (sería contar dos veces la
+  misma energía); `diff` = D7 − alimentadores.
+- **No va en el snapshot del CDC, a propósito.** La energía de Barrancas ya
+  sale por A17: sumarla a la distribución del CDC la duplicaría. Además, que
+  esta fuente falle no frena el SCADA. Tiene su propia tabla de estado
+  (`centro_estado`) y su propio bloque en el poller.
 - **Muestras y alarmas, en las tablas comunes.** `feeder_sample` y
   `alarm_event` (que ahora tiene columna `centro`). `/api/alarms` sigue
   devolviendo solo las del CDC por defecto: el tablero lo usa así.
@@ -438,7 +442,6 @@ algo similar reaparece, acá está el diagnóstico:
   no llega, el poller lo loguea una vez y `/api/v1/centros` muestra Barrancas
   degradado (o no lo muestra, si nunca hubo una lectura buena).
 - **Nombres de línea de A20–A23** (y de D7) en `celdas.json`: hoy en `null`.
-- **Confirmar con el CDC** que D7 es la entrada de Barrancas y si sale de A17.
 - **Tags congelados:** la fuente no trae timestamp. Si se colgara devolviendo
   200 con valores viejos (como pasó con la usina), hoy no se detecta.
 - **Mostrarlo en el tablero** (pestaña Distribución o una propia).

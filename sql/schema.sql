@@ -88,8 +88,8 @@ CREATE TABLE IF NOT EXISTS alarm_state (
 -- ------------------------------------------------------------------
 -- Centros de distribucion fuera del CDC (Barrancas, ...).
 -- Estado vigente: una fila por centro, reescrita cada ciclo. Va aparte
--- del snapshot del CDC para no alterar sus totales (la entrada de un
--- centro suele salir del propio CDC) y para que una falla de esta fuente
+-- del snapshot del CDC para no alterar sus totales (Barrancas se
+-- alimenta de A17 del CDC via D7) y para que una falla de esta fuente
 -- no frene la del SCADA. Sus muestras van a feeder_sample y sus alarmas
 -- a alarm_event: los Id de celda son unicos en toda la red.
 -- ts es el de la ultima lectura BUENA; si la fuente falla, ok=false y

@@ -82,7 +82,7 @@ a mano en `app/celdas.json`.
 
 ```json
 { "A0": { "nombre": "Chacra 11", "tipo": "Alimentador" },
-  "D7": { "nombre": null, "tipo": "Entrada 33 kV", "centro": "Barrancas", "rol": "entrada" } }
+  "D7": { "nombre": null, "tipo": "Alimentador 33 kV", "centro": "Barrancas", "rol": "entrada" } }
 ```
 
 Las celdas de otros centros traen además `centro` (sin ese campo, la celda es
@@ -460,6 +460,16 @@ que los del CDC salen de ScadaVision y los de Barrancas de otra fuente.
 | `CDC` | `A0`–`A17`, `SA1`, `SA2`, `AC` | ScadaVision `/api/protection` |
 | `Barrancas` | `D7` (entrada 33 kV), `A20`–`A23` | servidor interno `/api/centrosdespacho` |
 
+Barrancas se alimenta del CDC:
+
+```
+A17 (13,2 kV, CDC) → 2 elevadores 13,2/33 kV → D7 (en la usina) → cable 33 kV
+  → 2 reductores 33/13,2 kV en Barrancas → A20, A21, A22, A23
+```
+
+D7 figura en Barrancas porque es su alimentación, aunque su interruptor está en
+la usina, en la cabecera del cable.
+
 Los nombres de centro y los Id de celda **no distinguen mayúsculas**. A qué
 centro pertenece cada celda lo dice `celdas.json`: la fuente de Barrancas no
 trae ese dato.
@@ -483,7 +493,7 @@ trae ese dato.
 | Campo | Qué es |
 |---|---|
 | `entradaMW` | Potencia que **entra** al centro (D7 en Barrancas); `null` si no tiene entrada medida |
-| `diff` | `entradaMW − distMW − auxMW`: pérdidas de transformación más error de medición (~0,05 MW en Barrancas) |
+| `diff` | `entradaMW − distMW − auxMW`: pérdidas entre las dos mediciones más error de medición. En Barrancas, cable de 33 kV + reductores: ~0,05 MW |
 
 En el CDC, `totales` es el mismo objeto que `/api/state` → `totals` (con
 `genMW`, y `diff` = generación − distribución).
@@ -598,11 +608,11 @@ números creíbles y equivocados.
     máquina generando mientras el neutro lee ~1200 A. Es cableado, no una falla.
     Viene marcado en `tiMismatch`.
 
-11. **No sumes la distribución de los centros entre sí sin pensarlo.** D7, la
-    entrada de Barrancas, muy probablemente sale del propio CDC (A17 "CGT 33K"):
-    la potencia de Barrancas ya está contada en la distribución del CDC. Y
-    dentro de un centro, la entrada y los alimentadores son la misma energía
-    medida dos veces; por eso `distMW` no incluye la entrada.
+11. **No sumes la distribución de Barrancas a la del CDC.** Barrancas se
+    alimenta de A17 (vía elevadores, D7 y el cable de 33 kV): su potencia ya
+    está contada en la distribución del CDC, y A17 ≈ D7 medido. Y dentro de un
+    centro, la entrada y los alimentadores son la misma energía medida dos
+    veces; por eso `distMW` no incluye la entrada.
 
 12. **D7 está en 33 kV, no en 13,2.** Su `vll` ronda 33,9 kV. El `vll` de los
     totales de Barrancas promedia solo los alimentadores.

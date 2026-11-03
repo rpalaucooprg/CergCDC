@@ -11,10 +11,18 @@ referencia y vive en celdas.json (campo "centro"), como los nombres de línea.
 Una celda que celdas.json no conoce queda en SIN_ASIGNAR y se avisa en el log:
 asignarla a un centro por descarte daría totales equivocados.
 
+Topología de Barrancas (la energía ya está contada en A17 del CDC):
+
+    A17 (13,2 kV, CDC) → 2 elevadores 13,2/33 kV en paralelo → D7 (en la usina,
+    protege el cable de 33 kV) → cable → 2 reductores 33/13,2 kV en Barrancas
+    → A20, A21, A22, A23 (alimentadores de 13,2 kV)
+
+Medido: A17 ≈ D7 (la diferencia queda en el ruido entre lecturas) y D7 supera
+a la suma de A20–A23 en ~0,05 MW, las pérdidas del cable y los reductores.
+
 Se guardan APARTE del snapshot del CDC (tabla centro_estado), a propósito:
-  - los totales del CDC no cambian. D7 de Barrancas es una entrada de 33 kV
-    que muy probablemente sale del propio CDC (A17 "CGT 33K"): sumarla a la
-    distribución del CDC contaría dos veces la misma energía;
+  - los totales del CDC no cambian: sumar Barrancas a la distribución del CDC
+    contaría dos veces la energía que ya sale por A17;
   - que esta fuente falle no frena la adquisición del SCADA.
 Las muestras y las alarmas sí van a las mismas tablas que las del CDC
 (feeder_sample, alarm_event): los Id de celda son únicos en toda la red, así
@@ -38,7 +46,8 @@ def totales(feeders: list[dict[str, Any]]) -> dict[str, Any]:
     (distMW, auxMW, freq, vll, feedersOn…), más la entrada.
 
     entradaMW es lo que entra al centro y distMW lo que sale por sus
-    alimentadores: la diferencia son pérdidas de transformación más error de
+    alimentadores: la diferencia son las pérdidas entre una medición y la otra
+    (en Barrancas, el cable de 33 kV y los dos reductores) más el error de
     medición. NO se suman entre sí, que sería contar dos veces la energía."""
     alim = [f for f in feeders if f["kind"] == "alim"]
     aux = [f for f in feeders if f["kind"] == "aux"]

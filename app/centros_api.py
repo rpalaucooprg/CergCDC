@@ -15,7 +15,8 @@ CDC salen del snapshot del SCADA y los de Barrancas de otra fuente.
 | `GET /alimentadores/<id>/historico?range=` | Histórico de una celda (P, Q, I máx, U, fp) |
 
 "Alimentadores" incluye todas las celdas de cada centro; el campo `kind` dice
-qué es cada una: "alim", "entrada" (la línea que alimenta el centro), "aux"
+qué es cada una: "alim", "entrada" (la línea que alimenta el centro; D7 está
+en la usina, en la cabecera del cable de 33 kV a Barrancas), "aux"
 (servicios auxiliares) o "acople". Los totales NO suman entrada con
 alimentadores: es la misma energía, medida al entrar y al salir.
 

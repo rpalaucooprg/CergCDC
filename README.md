@@ -62,9 +62,22 @@ cerg-cdc/
 | GET | `/` | Dashboard |
 | GET | `/api/state` | Último snapshot normalizado (lee caché en DB) |
 | GET | `/api/trend?range=SEG` | Trend de generación por TG en la ventana dada (downsampling automático) |
-| GET | `/api/alarms?limit=N` | Últimos eventos de alarma |
+| GET | `/api/alarms?limit=N&centro=` | Últimos eventos de alarma (del CDC salvo `?centro=`) |
 | GET | `/api/stream` | SSE: empuja cada snapshot nuevo |
 | GET | `/healthz` | Chequeo de salud (verifica la base) |
+
+### API v1 de centros y alimentadores
+
+Las celdas de todos los centros de distribución, el CDC incluido, con la misma forma.
+
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| GET | `/api/v1/centros` | Centros conocidos, con totales y vigencia |
+| GET | `/api/v1/centros/<centro>` | Un centro: totales y todas sus celdas |
+| GET | `/api/v1/centros/<centro>/alarmas` | Últimos eventos de alarma del centro |
+| GET | `/api/v1/alimentadores?centro=` | Todas las celdas de todos los centros |
+| GET | `/api/v1/alimentadores/<id>` | Una celda, con su centro |
+| GET | `/api/v1/alimentadores/<id>/historico?range=SEG` | Histórico de una celda |
 
 ### API v1 de turbinas
 

@@ -7,11 +7,13 @@ Sirve el tablero y expone:
   GET /api/state        -> último snapshot (lee caché en DB, NO consulta SCADA)
   GET /api/trend?range= -> trend histórico de generación
   GET /api/trend/feeder?id=&range= -> trend histórico de una celda
-  GET /api/alarms       -> últimos eventos de alarma
+  GET /api/alarms       -> últimos eventos de alarma (del CDC; ?centro= para otros)
   GET /api/stream       -> SSE: empuja cada snapshot nuevo (LISTEN/NOTIFY)
   GET /api/connections  -> monitor de conexiones SSE (protegido por contraseña)
   GET /healthz          -> chequeo de salud
   GET /api/v1/turbinas/ -> datos de funcionamiento de TG3/TG4 y techo (blueprint)
+  GET /api/v1/centros, /api/v1/alimentadores -> celdas de todos los centros de
+                          distribución, el CDC incluido (blueprint)
 
 Ningún endpoint consulta ScadaVision: todo sale de PostgreSQL, que llena el
 poller. Con esto, N navegadores = 0 consultas extra al SCADA.
@@ -28,11 +30,13 @@ import psycopg
 from flask import Flask, Response, jsonify, request, send_from_directory, stream_with_context
 
 from . import celdas, config, db
+from .centros_api import bp as bp_centros
 from .turbinas.api_v1 import bp as bp_turbinas
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__, static_folder=os.path.join(_HERE, "static"))
 app.register_blueprint(bp_turbinas)
+app.register_blueprint(bp_centros)
 
 
 @app.route("/")
@@ -96,12 +100,16 @@ def api_trend_feeder():
 
 @app.route("/api/alarms")
 def api_alarms():
+    """Últimos eventos de alarma. Por defecto solo los del CDC, que es lo que
+    devolvía antes de que hubiera otros centros (el tablero lo usa así).
+    ?centro=Barrancas para otro centro, ?centro=todos para todos."""
     try:
         limit = int(request.args.get("limit", 50))
     except ValueError:
         limit = 50
     limit = max(1, min(limit, 500))
-    return jsonify(db.read_recent_alarms(limit))
+    centro = request.args.get("centro", "CDC")
+    return jsonify(db.read_recent_alarms(limit, centro=None if centro.lower() == "todos" else centro))
 
 
 @app.route("/api/stream")

@@ -8,7 +8,8 @@ aplicación que consuma estos datos.
 > archivo hay que corregirlo.
 
 - **Base:** `https://cdc.cooprg.net`
-- **Verificado contra producción:** 20/09/2026
+- **Verificado contra producción:** 20/09/2026 (centros y alimentadores: contra la
+  fuente real el 03/11/2026, todavía no desplegados)
 
 ---
 
@@ -50,9 +51,10 @@ seguro sondear.
 
 ### Frescura del dato
 
-El poller corre cada ~5 s. Los endpoints de turbinas traen `edad_s` (segundos
-desde la lectura) justamente para que el consumidor pueda decidir si el dato le
-sirve sin tener que parsear fechas. En los de planta, mirá `ts`.
+El poller corre cada ~5 s. Los endpoints de turbinas y de centros traen
+`edad_s` (segundos desde la lectura) justamente para que el consumidor pueda
+decidir si el dato le sirve sin tener que parsear fechas. En los de planta,
+mirá `ts`.
 
 ---
 
@@ -79,8 +81,12 @@ operadores conocen las celdas por el nombre de la línea, no por el Id. Se edita
 a mano en `app/celdas.json`.
 
 ```json
-{ "A0": { "nombre": "Chacra 11", "tipo": "Alimentador" }, "…": {} }
+{ "A0": { "nombre": "Chacra 11", "tipo": "Alimentador" },
+  "D7": { "nombre": null, "tipo": "Entrada 33 kV", "centro": "Barrancas", "rol": "entrada" } }
 ```
+
+Las celdas de otros centros traen además `centro` (sin ese campo, la celda es
+del CDC) y, si hace falta, `rol` (ver §4).
 
 Los snapshots en vivo ya traen `name` inyectado, así que este endpoint es sobre
 todo para consumo externo y respaldo.
@@ -124,7 +130,7 @@ viaja por SSE.
 | `pMW`, `qMVAr`, `sMVA` | float | **Ya en MW/MVAr/MVA** (aguas arriba vienen en W/VA) |
 | `fp`, `fr` | float | Factor de potencia, frecuencia |
 | `iL`, `iN`, `iRef` | float | Corriente lado línea, lado neutro, y la mayor |
-| `tiMismatch` | bool | Discrepancia entre juegos de TI (ver §5) |
+| `tiMismatch` | bool | Discrepancia entre juegos de TI (ver §6) |
 | `vphase` | float | Tensión de fase en kV |
 | `intPie`, `intCe` | bool | Pie de máquina, interruptor de campo |
 | `ct`, `vt` | object | Relaciones de transformador: `{f, n}` |
@@ -149,7 +155,7 @@ viaja por SSE.
 | `imax` | int | La mayor de las tres |
 | `vll`, `fp`, `fr` | float | Tensión compuesta (kV), factor de potencia, frecuencia |
 | `secA`, `secB` | bool | Seccionadores de barra A / B |
-| `alarms` | array[object] | `alarmList` **cruda** del relé (ver §5) |
+| `alarms` | array[object] | `alarmList` **cruda** del relé (ver §6) |
 | `alarmsActiveCount`, `alarmsUnacked` | int | |
 | `connected` | bool | |
 
@@ -206,14 +212,18 @@ fila por ciclo.
 | Parámetro | Default | Límites |
 |---|---|---|
 | `limit` | `50` | 1 a 500 |
+| `centro` | `CDC` | un centro (`Barrancas`), o `todos` |
 
 ```json
-[{ "cell": "A3", "eventBit": 128, "active": false, "ack": false,
+[{ "cell": "A3", "eventBit": 128, "active": false, "ack": false, "centro": "CDC",
    "tsIngest": "2026-09-16T16:37:55.802413+00:00",
    "tsRelay":  "2026-09-16T13:37:52.272000+00:00" }]
 ```
 
-`tsRelay` ya viene **decodificado a UTC** (ver §5 sobre la época del relé) y
+Sin `centro` devuelve **solo los del CDC**, igual que antes de que hubiera otros
+centros. Para Barrancas: `?centro=Barrancas` o `/api/v1/centros/barrancas/alarmas`.
+
+`tsRelay` ya viene **decodificado a UTC** (ver §6 sobre la época del relé) y
 puede ser `null`. Orden: más reciente primero.
 
 ---
@@ -439,7 +449,95 @@ Devuelve los campos de `techo` más `maquina`, `t2_c`, `p_estacion_hpa`,
 
 ---
 
-## 4. Códigos de error
+## 4. Centros y alimentadores (`/api/v1`)
+
+Las celdas de **todos los centros de distribución**, el CDC incluido, con la
+misma forma. Una aplicación que quiere "los alimentadores" no tiene que saber
+que los del CDC salen de ScadaVision y los de Barrancas de otra fuente.
+
+| Centro | Celdas | Fuente |
+|---|---|---|
+| `CDC` | `A0`–`A17`, `SA1`, `SA2`, `AC` | ScadaVision `/api/protection` |
+| `Barrancas` | `D7` (entrada 33 kV), `A20`–`A23` | servidor interno `/api/centrosdespacho` |
+
+Los nombres de centro y los Id de celda **no distinguen mayúsculas**. A qué
+centro pertenece cada celda lo dice `celdas.json`: la fuente de Barrancas no
+trae ese dato.
+
+### Forma de un centro
+
+| Campo | Tipo | Qué es |
+|---|---|---|
+| `centro` | string | `CDC`, `Barrancas`, … |
+| `fuente` | string | De dónde salen los datos |
+| `ts`, `edad_s` | string, int | Última lectura **buena** y su antigüedad en segundos |
+| `degradado` | bool | La última lectura falló, o la buena tiene más de 60 s |
+| `motivo` | string \| `null` | Por qué está degradado |
+| `totales` | object | Ver abajo |
+| `celdas` | array | Celdas con la forma de `/api/state` (`feeders[]`), más `centro` |
+
+`totales` usa las mismas claves que los del CDC donde aplican (`distMW`,
+`auxMW`, `freq`, `vll`, `feedersOn`, `feedersTotal`, `alarmsActive`,
+`alarmsUnacked`). Los centros fuera del CDC agregan:
+
+| Campo | Qué es |
+|---|---|
+| `entradaMW` | Potencia que **entra** al centro (D7 en Barrancas); `null` si no tiene entrada medida |
+| `diff` | `entradaMW − distMW − auxMW`: pérdidas de transformación más error de medición (~0,05 MW en Barrancas) |
+
+En el CDC, `totales` es el mismo objeto que `/api/state` → `totals` (con
+`genMW`, y `diff` = generación − distribución).
+
+**`kind` de cada celda:** `alim` (alimentador), `entrada` (la línea que
+alimenta el centro), `aux` (servicios auxiliares) o `acople`. Las entradas no
+se cuentan en `distMW` ni en `feedersOn`.
+
+### `GET /api/v1/centros`
+
+Resumen de cada centro: la forma de arriba **sin** `celdas`, con `n_celdas`.
+
+```json
+[{ "centro": "CDC", "edad_s": 2, "degradado": false, "n_celdas": 21, "totales": {…}, … },
+ { "centro": "Barrancas", "edad_s": 3, "degradado": false, "n_celdas": 5,
+   "totales": { "entradaMW": 3.111, "distMW": 3.058, "diff": 0.053, "vll": 13.41,
+                "feedersOn": 2, "feedersTotal": 4, … }, … }]
+```
+
+### `GET /api/v1/centros/<centro>`
+
+Un centro completo, con sus celdas. `404` con `conocidos` si no existe.
+
+### `GET /api/v1/centros/<centro>/alarmas`
+
+Últimos eventos de alarma del centro, misma forma y `limit` que `/api/alarms`.
+
+### `GET /api/v1/alimentadores`
+
+Todas las celdas de todos los centros. `?centro=` filtra.
+
+```json
+{ "centros": { "CDC": { "ts": "…", "edad_s": 2, "degradado": false, "motivo": null },
+               "Barrancas": { … } },
+  "alimentadores": [ { "id": "A0", "centro": "CDC", "kind": "alim", "p": 0.9, … },
+                     { "id": "D7", "centro": "Barrancas", "kind": "entrada", "p": 3.111, … } ] }
+```
+
+La vigencia va por centro: una celda de un centro degradado trae datos viejos
+aunque la fila se vea normal.
+
+### `GET /api/v1/alimentadores/<id>`
+
+Una celda: `{centro, ts, edad_s, degradado, motivo, celda}`. `404` con
+`conocidas` si el Id no existe.
+
+### `GET /api/v1/alimentadores/<id>/historico`
+
+Igual que `/api/trend/feeder` (mismos parámetros y forma), más `centro`. Sirve
+para cualquier centro: `/api/trend/feeder?id=A20` también funciona.
+
+---
+
+## 5. Códigos de error
 
 Todos devuelven JSON con al menos `error`.
 
@@ -447,15 +545,16 @@ Todos devuelven JSON con al menos `error`.
 |---|---|
 | `400` | Falta un parámetro obligatorio o no es numérico |
 | `401` | Contraseña incorrecta en `/api/connections` |
-| `404` | Máquina desconocida, o máquina sin modelo en `/techo` y `/simular` |
+| `404` | Máquina, centro o celda desconocidos, o máquina sin modelo en `/techo` y `/simular` |
 | `503` | Todavía no hay datos, o la base no responde |
 | `522` | Usaste `http://` en vez de `https://` (lo devuelve Cloudflare) |
 
-En el `404` por máquina desconocida viene `conocidas` con la lista válida.
+En el `404` por máquina o celda desconocida viene `conocidas` con la lista
+válida; por centro desconocido, `conocidos`.
 
 ---
 
-## 5. Cosas que conviene saber antes de consumirla
+## 6. Cosas que conviene saber antes de consumirla
 
 Cada una de estas costó descubrirla. Si tu aplicación las ignora, va a mostrar
 números creíbles y equivocados.
@@ -499,9 +598,18 @@ números creíbles y equivocados.
     máquina generando mientras el neutro lee ~1200 A. Es cableado, no una falla.
     Viene marcado en `tiMismatch`.
 
+11. **No sumes la distribución de los centros entre sí sin pensarlo.** D7, la
+    entrada de Barrancas, muy probablemente sale del propio CDC (A17 "CGT 33K"):
+    la potencia de Barrancas ya está contada en la distribución del CDC. Y
+    dentro de un centro, la entrada y los alimentadores son la misma energía
+    medida dos veces; por eso `distMW` no incluye la entrada.
+
+12. **D7 está en 33 kV, no en 13,2.** Su `vll` ronda 33,9 kV. El `vll` de los
+    totales de Barrancas promedia solo los alimentadores.
+
 ---
 
-## 6. Ejemplos
+## 7. Ejemplos
 
 ```bash
 # ¿Cuánto más puedo cargar TG3 ahora mismo?
@@ -515,6 +623,12 @@ curl -s 'https://cdc.cooprg.net/api/v1/turbinas/TG3/simular?t2=4&p=1005' | jq '{
 
 # Estado de la planta
 curl -s https://cdc.cooprg.net/api/state | jq '.totals'
+
+# Todos los alimentadores en servicio de todos los centros
+curl -s https://cdc.cooprg.net/api/v1/alimentadores | jq '.alimentadores[] | select(.kind=="alim" and .closed) | {centro, id, name, p}'
+
+# Barrancas: lo que entra, lo que sale y la diferencia
+curl -s https://cdc.cooprg.net/api/v1/centros/barrancas | jq '{degradado, totales: .totales | {entradaMW, distMW, diff}}'
 ```
 
 ```js

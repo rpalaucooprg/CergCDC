@@ -7,9 +7,10 @@ eventos de alarma) y ejecuta NOTIFY para que el web empuje por SSE.
 
 En la misma vuelta lee la API de la usina (/api/tg3, /api/tg4), que es un
 servidor distinto de ScadaVision, y persiste los datos de funcionamiento de las
-turbinas junto con el techo de potencia. Va acá y no en el web por la misma
-razón que el resto: un solo proceso consultando aguas arriba, sin importar
-cuántos workers de Gunicorn haya.
+turbinas junto con el techo de potencia. También lee las celdas de los centros
+de distribución fuera del CDC (Barrancas, …; ver app/centros.py). Van acá y no
+en el web por la misma razón que el resto: un solo proceso consultando aguas
+arriba, sin importar cuántos workers de Gunicorn haya.
 
 Corre como servicio systemd independiente del web (cerg-poller.service).
 Así, aunque el web tenga varios workers de Gunicorn, hay UN solo poller.
@@ -25,7 +26,7 @@ from datetime import datetime, timezone
 
 import httpx
 
-from . import config, db
+from . import centros, config, db
 from .normalize import build_snapshot
 
 logging.basicConfig(
@@ -75,6 +76,49 @@ def one_cycle(client: httpx.Client) -> None:
     if changes:
         msg += f" · {changes} cambio(s) de alarma"
     log.info(msg)
+
+
+# Último resultado informado de la fuente de centros (None = todavía nada) y
+# avisos ya registrados: se loguean al cambiar, no en cada vuelta de 5 s.
+_centros_ok: bool | None = None
+_centros_avisos: set[str] = set()
+
+
+def ciclo_centros(client: httpx.Client) -> None:
+    """Celdas de los centros fuera del CDC: muestras, alarmas y estado."""
+    global _centros_ok
+    ts = datetime.now(timezone.utc).isoformat()
+    try:
+        crudo = centros.leer(client)
+    except Exception as e:  # noqa: BLE001
+        db.centros_marcar_falla(f"sin respuesta de la fuente: {e}")
+        if _centros_ok is not False:
+            log.warning("centros: sin respuesta de %s: %s", config.CENTROS_BASE, e)
+        _centros_ok = False
+        return
+
+    grupos, avisos = centros.procesar(crudo, ts)
+    for aviso in avisos:
+        if aviso not in _centros_avisos:
+            _centros_avisos.add(aviso)
+            log.warning("centros: %s", aviso)
+
+    cambios = 0
+    for centro, datos in grupos.items():
+        db.write_feeder_samples(ts, datos["celdas"])
+        cambios += db.sync_alarms_celdas(datos["celdas"], centro)
+        db.centro_write(centro, datos)
+
+    resumen = " · ".join(
+        f"{c} {d['totales']['distMW']:.2f} MW ({len(d['celdas'])} celdas)"
+        for c, d in grupos.items())
+    if _centros_ok is not True:
+        log.info("centros: lectura normal · %s", resumen)
+    else:
+        log.debug("centros: %s", resumen)
+    if cambios:
+        log.info("centros: %s cambio(s) de alarma", cambios)
+    _centros_ok = True
 
 
 # Último estado de degradación informado por máquina. Solo para no repetir la
@@ -137,6 +181,10 @@ def main() -> int:
 
     backoff = config.POLL_INTERVAL
     ingesta = _crear_ingesta()
+    if config.CENTROS_ENABLED:
+        log.info("lectura de centros activa contra %s", config.CENTROS_BASE)
+    else:
+        log.info("lectura de centros deshabilitada (CDC_CENTROS_ENABLED)")
     vuelta = 0
     try:
         with httpx.Client(headers={"Cache-Control": "no-store"}) as client:
@@ -157,6 +205,12 @@ def main() -> int:
                         ciclo_turbinas(ingesta)
                     except Exception:  # noqa: BLE001
                         log.exception("fallo de ciclo de turbinas")
+                # Ídem para los centros de distribución fuera del CDC.
+                if config.CENTROS_ENABLED:
+                    try:
+                        ciclo_centros(client)
+                    except Exception:  # noqa: BLE001
+                        log.exception("fallo de ciclo de centros")
                 vuelta += 1
 
                 elapsed = time.monotonic() - start

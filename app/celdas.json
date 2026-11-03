@@ -23,5 +23,10 @@
   "TG1": { "tipo": "Generador",         "nombre": "Generador 1" },
   "TG2": { "tipo": "Generador",         "nombre": "Generador 2" },
   "TG3": { "tipo": "Generador",         "nombre": "Generador 3" },
-  "TG4": { "tipo": "Generador",         "nombre": "Generador 4" }
+  "TG4": { "tipo": "Generador",         "nombre": "Generador 4" },
+  "D7":  { "tipo": "Entrada 33 kV",     "nombre": null, "centro": "Barrancas", "rol": "entrada" },
+  "A20": { "tipo": "Alimentador",       "nombre": null, "centro": "Barrancas" },
+  "A21": { "tipo": "Alimentador",       "nombre": null, "centro": "Barrancas" },
+  "A22": { "tipo": "Alimentador",       "nombre": null, "centro": "Barrancas" },
+  "A23": { "tipo": "Alimentador",       "nombre": null, "centro": "Barrancas" }
 }

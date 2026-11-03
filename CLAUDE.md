@@ -68,8 +68,10 @@ app/
   config.py      # configuración por variables de entorno
   db.py          # acceso a PostgreSQL (pool, escrituras, lecturas)
   celdas.py      # carga celdas.json (nombres de línea, dato de referencia)
-  celdas.json    # AUXILIAR editable: Id -> {tipo, nombre de línea}
+  celdas.json    # AUXILIAR editable: Id -> {tipo, nombre de línea, centro, rol}
   poller.py      # servicio: SCADA -> normaliza -> persiste -> pg_notify
+  centros.py     # centros fuera del CDC (Barrancas): lee, normaliza, agrupa, totales
+  centros_api.py # blueprint Flask /api/v1/centros y /api/v1/alimentadores
   web.py         # Flask: /, /api/state, /api/celdas, /api/trend, /api/alarms, /api/stream, /api/connections, /healthz
   turbinas/      # TG3/TG4: datos de funcionamiento y techo de potencia
     modelo.py    # modelos de techo (coeficientes + matematica). PURO, sin I/O
@@ -95,10 +97,24 @@ README.md
 | `GET /api/state` | Último snapshot normalizado (lee caché en DB) |
 | `GET /api/trend?range=SEG` | Trend de generación por TG, con downsampling |
 | `GET /api/trend/feeder?id=CELDA&range=SEG` | Trend histórico de UNA celda (P, Q, I máx, U, fp); mismo downsampling que el de generación |
-| `GET /api/alarms?limit=N` | Últimos eventos de alarma |
+| `GET /api/alarms?limit=N&centro=` | Últimos eventos de alarma (solo del CDC salvo `?centro=Barrancas` o `todos`) |
 | `GET /api/stream` | SSE: empuja cada snapshot nuevo (LISTEN/NOTIFY) |
 | `GET /api/connections` | Monitor de conexiones SSE en tiempo real (protegido por contraseña) |
 | `GET /healthz` | Chequeo de salud |
+
+### API v1 de centros y alimentadores (`app/centros_api.py`)
+
+Todos los centros de distribución con la misma forma, **el CDC incluido** (sale
+del snapshot), para que una app no tenga que saber de qué fuente sale cada uno.
+
+| Ruta | Descripción |
+|------|-------------|
+| `GET /api/v1/centros` | Centros con totales y vigencia (`edad_s`, `degradado`) |
+| `GET /api/v1/centros/<centro>` | Un centro con todas sus celdas |
+| `GET /api/v1/centros/<centro>/alarmas` | Eventos de alarma del centro |
+| `GET /api/v1/alimentadores?centro=` | Todas las celdas de todos los centros |
+| `GET /api/v1/alimentadores/<id>` | Una celda con su centro |
+| `GET /api/v1/alimentadores/<id>/historico?range=` | Histórico de una celda |
 
 ### API v1 de turbinas (`app/turbinas/api_v1.py`)
 
@@ -170,6 +186,31 @@ estaba en el front. Puntos clave:
   lee ~1200 A con la máquina generando. Es un problema de cableado/config del TI
   de línea, no una falla real. `norm_gen` detecta esta discrepancia
   (`tiMismatch`) y el front la marca con un badge de advertencia.
+
+## Dominio: centros de distribución fuera del CDC
+
+Fuente **distinta** del SCADA del CDC: `CDC_CENTROS_BASE` +
+`/api/centrosdespacho` (servidor interno, `192.168.0.31:5001`). Devuelve las
+celdas de los centros con la **misma estructura que `/api/protection`**, así que
+se normalizan con `norm_feeder`. Hoy: **Barrancas**, con `D7` y `A20`–`A23`.
+
+- **La fuente no dice a qué centro pertenece cada celda.** Va en `celdas.json`
+  (campo `centro`); sin ese campo, la celda es del CDC. Una celda que
+  `celdas.json` no conoce queda en `sin_asignar` con aviso en el log, y una con
+  un Id que `celdas.json` da como del CDC se descarta (los Id son únicos en toda
+  la red y el histórico se guarda por Id).
+- **D7 es la ENTRADA de Barrancas, no un alimentador.** Está en 33 kV (`vll`
+  ~33,9) y su potencia es la suma de A20+A21 más ~0,05 MW de pérdidas de
+  transformación. Va con `"rol": "entrada"` en `celdas.json` y los totales no
+  la suman a `distMW`: sería contar dos veces la misma energía.
+- **No va en el snapshot del CDC, a propósito.** D7 muy probablemente sale del
+  propio CDC (A17 "CGT 33K"): sumar Barrancas a la distribución del CDC
+  duplicaría potencia. Además, que esta fuente falle no frena el SCADA. Tiene
+  su propia tabla de estado (`centro_estado`) y su propio bloque en el poller.
+- **Muestras y alarmas, en las tablas comunes.** `feeder_sample` y
+  `alarm_event` (que ahora tiene columna `centro`). `/api/alarms` sigue
+  devolviendo solo las del CDC por defecto: el tablero lo usa así.
+- **El tablero todavía no muestra Barrancas.** Solo la API.
 
 ## Dominio: turbinas TG3/TG4 y techo de potencia (crítico)
 
@@ -314,7 +355,10 @@ Puntos del front que conviene no deshacer:
 - `gen_sample` — una fila por TG por ciclo (trend de generación).
 - `feeder_sample` — una fila por celda por ciclo.
 - `alarm_event` / `alarm_state` — eventos de alarma; se registra SOLO cuando
-  cambia el estado (activa/reconocida), no una fila por ciclo.
+  cambia el estado (activa/reconocida), no una fila por ciclo. `alarm_event`
+  lleva `centro` (`CDC` por defecto).
+- `centro_estado` — una fila por centro fuera del CDC, reescrita cada ciclo:
+  última lectura buena (JSONB), y `ok`/`motivo` si la fuente falló.
 
 Esquema `turbinas` (fuente distinta, por eso no se mezcla con `gen_sample`):
 
@@ -386,6 +430,18 @@ algo similar reaparece, acá está el diagnóstico:
 - **Histórico viejo con spikes:** las muestras espurias guardadas antes del filtro
   del pie de máquina siguen en `gen_sample`. El front no las dibuja (corta la
   línea en <=0.05 MW), pero si se quiere limpiar de verdad, correr un UPDATE.
+
+### Centros de distribución (Barrancas)
+
+- **Verificar que el contenedor llegue a la fuente.** Desde el server:
+  `curl -s -m 5 http://192.168.0.31:5001/api/centrosdespacho | head -c 200`. Si
+  no llega, el poller lo loguea una vez y `/api/v1/centros` muestra Barrancas
+  degradado (o no lo muestra, si nunca hubo una lectura buena).
+- **Nombres de línea de A20–A23** (y de D7) en `celdas.json`: hoy en `null`.
+- **Confirmar con el CDC** que D7 es la entrada de Barrancas y si sale de A17.
+- **Tags congelados:** la fuente no trae timestamp. Si se colgara devolviendo
+  200 con valores viejos (como pasó con la usina), hoy no se detecta.
+- **Mostrarlo en el tablero** (pestaña Distribución o una propia).
 
 ### Turbinas (backend y API ya hechos; falta lo de arriba)
 

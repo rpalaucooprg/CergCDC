@@ -72,20 +72,11 @@ def write_snapshot(snapshot: dict[str, Any]) -> None:
 def write_samples(snapshot: dict[str, Any]) -> None:
     """Inserta muestras crudas de generación y celdas para este ciclo."""
     ts = snapshot["ts"]
-    gens = snapshot["gens"]
-    feeders = snapshot["feeders"]
-
     gen_rows = [
         (ts, g["id"], g["pMW"], g["qMVAr"], g["sMVA"], g["fp"],
          g["iL"], g["iN"], g["running"])
-        for g in gens
+        for g in snapshot["gens"]
     ]
-    feeder_rows = [
-        (ts, f["id"], f["p"], f["q"], f["imax"], f["vll"], f["fp"], f["fr"],
-         f["closed"], f["bus"], f["state"])
-        for f in feeders
-    ]
-
     with get_pool().connection() as conn:
         with conn.cursor() as cur:
             cur.executemany(
@@ -97,6 +88,20 @@ def write_samples(snapshot: dict[str, Any]) -> None:
                 """,
                 gen_rows,
             )
+        conn.commit()
+    write_feeder_samples(ts, snapshot["feeders"])
+
+
+def write_feeder_samples(ts: str, feeders: list[dict[str, Any]]) -> None:
+    """Muestras crudas de celdas, del CDC o de otro centro: los Id son únicos
+    en toda la red, así que comparten feeder_sample."""
+    feeder_rows = [
+        (ts, f["id"], f["p"], f["q"], f["imax"], f["vll"], f["fp"], f["fr"],
+         f["closed"], f["bus"], f["state"])
+        for f in feeders
+    ]
+    with get_pool().connection() as conn:
+        with conn.cursor() as cur:
             cur.executemany(
                 """
                 INSERT INTO feeder_sample
@@ -110,15 +115,20 @@ def write_samples(snapshot: dict[str, Any]) -> None:
 
 
 def sync_alarms(snapshot: dict[str, Any]) -> int:
+    """Alarmas de las celdas del CDC. Ver sync_alarms_celdas."""
+    return sync_alarms_celdas(snapshot["feeders"], "CDC")
+
+
+def sync_alarms_celdas(feeders: list[dict[str, Any]], centro: str) -> int:
     """Detecta cambios de alarma comparando contra alarm_state y registra un
     alarm_event solo cuando cambia (active/ack). Devuelve cuántos eventos
-    nuevos se registraron."""
+    nuevos se registraron. `centro` queda en cada evento para poder filtrar."""
     from .normalize import relay_datetime
 
     changes = 0
     with get_pool().connection() as conn:
         with conn.cursor() as cur:
-            for f in snapshot["feeders"]:
+            for f in feeders:
                 cell = f["id"]
                 for a in f.get("alarms", []):
                     bit = a.get("eventBitNumber")
@@ -138,10 +148,10 @@ def sync_alarms(snapshot: dict[str, Any]) -> int:
                     if prev is None or prev["active"] != active or prev["ack"] != ack:
                         cur.execute(
                             """
-                            INSERT INTO alarm_event (ts_relay, cell_id, event_bit, active, ack)
-                            VALUES (%s,%s,%s,%s,%s)
+                            INSERT INTO alarm_event (ts_relay, cell_id, event_bit, active, ack, centro)
+                            VALUES (%s,%s,%s,%s,%s,%s)
                             """,
-                            (ts_relay, cell, bit, active, ack),
+                            (ts_relay, cell, bit, active, ack, centro),
                         )
                         cur.execute(
                             """
@@ -156,6 +166,35 @@ def sync_alarms(snapshot: dict[str, Any]) -> int:
                         changes += 1
         conn.commit()
     return changes
+
+
+def centro_write(centro: str, datos: dict[str, Any]) -> None:
+    """Estado vigente de un centro (una fila por centro, reescrita cada ciclo).
+    `datos` es lo que arma centros.procesar: ts, celdas y totales."""
+    with get_pool().connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO centro_estado (centro, ts, payload, ok, motivo, updated_at)
+            VALUES (%s, %s, %s, true, NULL, now())
+            ON CONFLICT (centro) DO UPDATE
+              SET ts = EXCLUDED.ts, payload = EXCLUDED.payload,
+                  ok = true, motivo = NULL, updated_at = now()
+            """,
+            (centro, datos["ts"], json.dumps(datos)),
+        )
+        conn.commit()
+
+
+def centros_marcar_falla(motivo: str) -> None:
+    """La fuente de los centros no respondió: se marcan todos como no ok. Los
+    datos de la última lectura buena quedan, con su ts, para que se vea de
+    cuándo son; no se borran ni se pisan."""
+    with get_pool().connection() as conn:
+        conn.execute(
+            "UPDATE centro_estado SET ok = false, motivo = %s, updated_at = now()",
+            (motivo[:500],),
+        )
+        conn.commit()
 
 
 # ------------------------------------------------------------------
@@ -522,16 +561,37 @@ def turb_presion_actual() -> dict[str, Any] | None:
     return {**p.como_dict(), "p_crudo": p.crudo}
 
 
-def read_recent_alarms(limit: int = 50) -> list[dict[str, Any]]:
+def centro_read_todos() -> list[dict[str, Any]]:
+    """Estado vigente de todos los centros fuera del CDC."""
     with get_pool().connection() as conn:
         rows = conn.execute(
-            """
-            SELECT ts_ingest, ts_relay, cell_id, event_bit, active, ack
+            "SELECT centro, ts, payload, ok, motivo FROM centro_estado ORDER BY centro"
+        ).fetchall()
+    salida = []
+    for r in rows:
+        payload = r["payload"] if isinstance(r["payload"], dict) else json.loads(r["payload"])
+        salida.append({"centro": r["centro"], "ts": r["ts"], "datos": payload,
+                       "ok": r["ok"], "motivo": r["motivo"]})
+    return salida
+
+
+def read_recent_alarms(limit: int = 50, centro: str | None = "CDC") -> list[dict[str, Any]]:
+    """Últimos eventos de alarma. Por defecto solo los del CDC (lo que esta
+    consulta devolvía antes de que hubiera otros centros); centro=None trae
+    todos. La comparación de centro no distingue mayúsculas."""
+    filtro, params = "", [limit]
+    if centro is not None:
+        filtro, params = "WHERE lower(centro) = lower(%s)", [centro, limit]
+    with get_pool().connection() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT ts_ingest, ts_relay, cell_id, event_bit, active, ack, centro
             FROM alarm_event
+            {filtro}
             ORDER BY ts_ingest DESC
             LIMIT %s
             """,
-            (limit,),
+            params,
         ).fetchall()
     out = []
     for r in rows:
@@ -542,5 +602,6 @@ def read_recent_alarms(limit: int = 50) -> list[dict[str, Any]]:
             "eventBit": r["event_bit"],
             "active": r["active"],
             "ack": r["ack"],
+            "centro": r["centro"],
         })
     return out

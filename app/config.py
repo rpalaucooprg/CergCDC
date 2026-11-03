@@ -68,6 +68,17 @@ TREND_MAX_POINTS = _int("CDC_TREND_MAX_POINTS", 600)
 # Cada cuánto el SSE manda un keepalive si no hubo snapshot (segundos).
 SSE_KEEPALIVE = _float("CDC_SSE_KEEPALIVE", 20.0)
 
+# --- Centros de distribución fuera del CDC (Barrancas, …) ---
+# Servidor interno que publica las celdas de los centros con la MISMA
+# estructura que /api/protection. A qué centro pertenece cada celda lo dice
+# celdas.json (campo "centro"): la fuente no trae ese dato.
+CENTROS_ENABLED = _bool("CDC_CENTROS_ENABLED", True)
+CENTROS_BASE = os.environ.get("CDC_CENTROS_BASE", "http://192.168.0.31:5001").rstrip("/")
+CENTROS_TIMEOUT = _float("CDC_CENTROS_TIMEOUT", 4.0)
+# Sin una lectura buena en este tiempo, el centro se informa degradado. Vale
+# también para el CDC en /api/v1/centros (snapshot que no avanza).
+CENTROS_VIGENCIA_S = _int("CDC_CENTROS_VIGENCIA_S", 60)
+
 # --- Turbinas (API de la usina: /api/tg3, /api/tg4) ---
 # Servidor propio de la usina, distinto de ScadaVision. Su contrato NO se toca:
 # lo consumen sistemas legacy. CergCDC es un cliente más.

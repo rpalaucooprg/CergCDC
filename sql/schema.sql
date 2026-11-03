@@ -86,6 +86,30 @@ CREATE TABLE IF NOT EXISTS alarm_state (
 );
 
 -- ------------------------------------------------------------------
+-- Centros de distribucion fuera del CDC (Barrancas, ...).
+-- Estado vigente: una fila por centro, reescrita cada ciclo. Va aparte
+-- del snapshot del CDC para no alterar sus totales (la entrada de un
+-- centro suele salir del propio CDC) y para que una falla de esta fuente
+-- no frene la del SCADA. Sus muestras van a feeder_sample y sus alarmas
+-- a alarm_event: los Id de celda son unicos en toda la red.
+-- ts es el de la ultima lectura BUENA; si la fuente falla, ok=false y
+-- motivo explica por que, sin borrar los ultimos datos.
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS centro_estado (
+    centro      TEXT        PRIMARY KEY,
+    ts          TIMESTAMPTZ NOT NULL,
+    payload     JSONB       NOT NULL,
+    ok          BOOLEAN     NOT NULL DEFAULT true,
+    motivo      TEXT,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Centro de cada evento de alarma. Los eventos previos son todos del CDC;
+-- /api/alarms sigue devolviendo solo esos salvo que se pida otro centro.
+ALTER TABLE alarm_event ADD COLUMN IF NOT EXISTS centro TEXT NOT NULL DEFAULT 'CDC';
+CREATE INDEX IF NOT EXISTS idx_alarm_event_centro_ts ON alarm_event (centro, ts_ingest DESC);
+
+-- ------------------------------------------------------------------
 -- Conexiones SSE activas (monitor de conexiones en tiempo real).
 -- El web registra una fila al abrir un stream, refresca last_seen en cada
 -- keepalive y la borra al cerrar. Vive en la base (no en memoria) porque hay

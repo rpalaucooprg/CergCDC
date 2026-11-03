@@ -329,6 +329,120 @@ def run_turbinas():
     print("\n*** TURBINAS: TODAS LAS ASERCIONES PASARON ***")
 
 
+# ======================================================================
+# Centros de distribución fuera del CDC (Barrancas): normalización,
+# totales y API v1. Respuesta real de /api/centrosdespacho (03/11/2026).
+# ======================================================================
+RAW_CENTROS = [
+    {"mode":1,"id":"D7","ir":53,"is":52,"it":52,"vrs":33.863,"vst":33.84,"vtr":34.007,"p":3.005,"q":0.68,"fr":50.016,"fPmed":0.975,"seca_cerrado":True,"secb_cerrado":False,"int52_cerrado":True,"int52_indefinido":False,"int52_extraido":False,"pat_cerrado":False,"connection_State":0,"alarmList":[{"eventBitNumber":133,"alarm_active":True,"alarm_ack":True,"datetime":844527613552}]},
+    {"mode":1,"id":"A21","ir":47,"is":45,"it":46,"vrs":13.401,"vst":13.392,"vtr":13.44,"p":0.968,"q":0.463,"fr":50.016,"fPmed":0.902,"seca_cerrado":True,"secb_cerrado":False,"int52_cerrado":True,"int52_indefinido":False,"int52_extraido":False,"pat_cerrado":False,"connection_State":0,"alarmList":[{"eventBitNumber":133,"alarm_active":True,"alarm_ack":True,"datetime":842460535781}]},
+    {"mode":1,"id":"A22","ir":0,"is":0,"it":0,"vrs":13.42,"vst":13.44,"vtr":13.363,"p":0,"q":0,"fr":50.013,"fPmed":1,"seca_cerrado":False,"secb_cerrado":False,"int52_cerrado":False,"int52_indefinido":False,"int52_extraido":False,"pat_cerrado":False,"connection_State":0,"alarmList":[{"eventBitNumber":128,"alarm_active":True,"alarm_ack":True,"datetime":713455597398}]},
+    {"mode":1,"id":"A23","ir":0,"is":0,"it":0,"vrs":13.401,"vst":13.382,"vtr":13.458,"p":0,"q":0,"fr":50.015,"fPmed":1,"seca_cerrado":False,"secb_cerrado":False,"int52_cerrado":False,"int52_indefinido":False,"int52_extraido":False,"pat_cerrado":False,"connection_State":0,"alarmList":[{"eventBitNumber":128,"alarm_active":True,"alarm_ack":False,"datetime":713451925061},{"eventBitNumber":130,"alarm_active":False,"alarm_ack":False,"datetime":713451925061},{"eventBitNumber":134,"alarm_active":False,"alarm_ack":False,"datetime":713451925061}]},
+    {"mode":1,"id":"A20","ir":88,"is":90,"it":89,"vrs":13.411,"vst":13.363,"vtr":13.449,"p":1.991,"q":0.452,"fr":50.016,"fPmed":0.975,"seca_cerrado":True,"secb_cerrado":False,"int52_cerrado":True,"int52_indefinido":False,"int52_extraido":False,"pat_cerrado":False,"connection_State":0,"alarmList":[{"eventBitNumber":133,"alarm_active":True,"alarm_ack":True,"datetime":839679214873}]},
+]
+
+
+def run_centros():
+    from app import centros, db
+    from app.web import app as flask_app
+
+    ahora = datetime.now(timezone.utc)
+    ts = ahora.isoformat()
+
+    print("\n=== Centros: agrupado por centro según celdas.json ===")
+    grupos, avisos = centros.procesar(RAW_CENTROS, ts)
+    assert list(grupos) == ["Barrancas"] and not avisos, (list(grupos), avisos)
+    b = grupos["Barrancas"]
+    ids = [f["id"] for f in b["celdas"]]
+    # La entrada primero y después en orden natural (A20 antes que A21).
+    assert ids == ["D7", "A20", "A21", "A22", "A23"], ids
+    kinds = {f["id"]: f["kind"] for f in b["celdas"]}
+    assert kinds["D7"] == "entrada" and kinds["A20"] == "alim", kinds
+    assert all(f["centro"] == "Barrancas" for f in b["celdas"])
+    print(f"  OK: Barrancas con {ids}; D7 es la entrada")
+
+    print("\n=== Centros: totales sin contar dos veces la energía ===")
+    t = b["totales"]
+    assert t["entradaMW"] == 3.005, t["entradaMW"]
+    assert round(t["distMW"], 3) == 2.959, t["distMW"]    # A20 + A21; A22/A23 abiertas
+    # Lo que entra por D7 menos lo que sale por los alimentadores: pérdidas de
+    # transformación + medición. Si alguien suma la entrada, esto se dispara.
+    assert 0 < t["diff"] < 0.1, t["diff"]
+    assert t["feedersOn"] == 2 and t["feedersTotal"] == 4, t
+    # La tensión es la de 13,2 kV: D7 está en 33 kV y no se promedia con ellas.
+    assert 13 < t["vll"] < 14, t["vll"]
+    print(f"  OK: entrada {t['entradaMW']} MW · distribución {t['distMW']:.3f} MW · "
+          f"diferencia {t['diff']:.3f} MW · {t['vll']:.2f} kV")
+
+    print("\n=== Centros: celdas desconocidas o con Id del CDC ===")
+    raro = dict(RAW_CENTROS[1], id="X99")
+    pisado = dict(RAW_CENTROS[1], id="A5")
+    g2, av2 = centros.procesar(RAW_CENTROS + [raro, pisado], ts)
+    assert [f["id"] for f in g2[centros.SIN_ASIGNAR]["celdas"]] == ["X99"], g2.keys()
+    assert all("A5" not in [f["id"] for f in g["celdas"]] for g in g2.values())
+    assert len(av2) == 2, av2
+    print(f"  OK: X99 queda en {centros.SIN_ASIGNAR}, A5 se descarta (es del CDC)")
+
+    print("\n=== API v1: /centros y /alimentadores ===")
+    snap = build_snapshot(RAW_FEEDERS, RAW_GENS, ts=ahora)
+    fila_b = {"centro": "Barrancas", "ts": ahora, "datos": b, "ok": True, "motivo": None}
+    llamadas = []
+    orig = {k: getattr(db, k) for k in ("read_snapshot", "centro_read_todos",
+                                        "read_recent_alarms", "read_feeder_trend")}
+    db.read_snapshot = lambda: snap
+    db.centro_read_todos = lambda: [fila_b]
+    db.read_recent_alarms = lambda limit=50, centro="CDC": llamadas.append(centro) or []
+    db.read_feeder_trend = lambda fid, r, m: {"id": fid, "ts": [], "series": {}}
+    try:
+        cli = flask_app.test_client()
+        lista = cli.get("/api/v1/centros").get_json()
+        assert [c["centro"] for c in lista] == ["CDC", "Barrancas"], lista
+        assert all("celdas" not in c for c in lista)
+        assert lista[1]["n_celdas"] == 5 and not lista[1]["degradado"]
+
+        bar = cli.get("/api/v1/centros/barrancas").get_json()   # sin mayúscula
+        assert bar["centro"] == "Barrancas" and len(bar["celdas"]) == 5
+        assert cli.get("/api/v1/centros/nada").status_code == 404
+
+        todos = cli.get("/api/v1/alimentadores").get_json()
+        assert len(todos["alimentadores"]) == len(RAW_FEEDERS) + 5
+        assert set(todos["centros"]) == {"CDC", "Barrancas"}
+        solo = cli.get("/api/v1/alimentadores?centro=Barrancas").get_json()
+        assert {f["centro"] for f in solo["alimentadores"]} == {"Barrancas"}
+
+        a20 = cli.get("/api/v1/alimentadores/a20").get_json()
+        assert a20["centro"] == "Barrancas" and a20["celda"]["id"] == "A20"
+        a0 = cli.get("/api/v1/alimentadores/A0").get_json()
+        assert a0["centro"] == "CDC" and a0["celda"]["name"] == "Chacra 11"
+        h = cli.get("/api/v1/alimentadores/A20/historico?range=3600").get_json()
+        assert h["id"] == "A20" and h["centro"] == "Barrancas"
+        assert cli.get("/api/v1/alimentadores/ZZ/historico").status_code == 404
+        # El CDC sale del snapshot: armar su vista no debe tocarlo.
+        assert all("centro" not in f for f in snap["feeders"])
+        print("  OK: 2 centros · 10 celdas · búsqueda sin mayúsculas · 404 con lista de conocidos")
+
+        print("\n=== API v1: vigencia ===")
+        fila_b.update(ts=ahora - timedelta(minutes=5))
+        vieja = cli.get("/api/v1/centros/Barrancas").get_json()
+        assert vieja["degradado"] and "hace 300 s" in vieja["motivo"], vieja["motivo"]
+        fila_b.update(ts=ahora, ok=False, motivo="sin respuesta de la fuente")
+        caida = cli.get("/api/v1/centros/Barrancas").get_json()
+        assert caida["degradado"] and caida["motivo"] == "sin respuesta de la fuente"
+        print(f"  OK: lectura de 5 min -> degradado ({vieja['motivo']}); fuente caída -> degradado")
+
+        print("\n=== /api/alarms sigue siendo del CDC ===")
+        cli.get("/api/alarms"); cli.get("/api/alarms?centro=todos")
+        cli.get("/api/v1/centros/barrancas/alarmas")
+        assert llamadas == ["CDC", None, "Barrancas"], llamadas
+        print("  OK: por defecto CDC, ?centro=todos sin filtro, /centros/<c>/alarmas filtra")
+    finally:
+        for k, v in orig.items():
+            setattr(db, k, v)
+
+    print("\n*** CENTROS: TODAS LAS ASERCIONES PASARON ***")
+
+
 if __name__ == "__main__":
     run()
     run_turbinas()
+    run_centros()

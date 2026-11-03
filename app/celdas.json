@@ -24,9 +24,9 @@
   "TG2": { "tipo": "Generador",         "nombre": "Generador 2" },
   "TG3": { "tipo": "Generador",         "nombre": "Generador 3" },
   "TG4": { "tipo": "Generador",         "nombre": "Generador 4" },
-  "D7":  { "tipo": "Alimentador 33 kV", "nombre": null, "centro": "Barrancas", "rol": "entrada" },
-  "A20": { "tipo": "Alimentador",       "nombre": null, "centro": "Barrancas" },
-  "A21": { "tipo": "Alimentador",       "nombre": null, "centro": "Barrancas" },
-  "A22": { "tipo": "Alimentador",       "nombre": null, "centro": "Barrancas" },
-  "A23": { "tipo": "Alimentador",       "nombre": null, "centro": "Barrancas" }
+  "D7":  { "tipo": "Alimentador 33 kV", "nombre": "Troncal 33 kV CGT", "centro": "Barrancas", "rol": "entrada" },
+  "A20": { "tipo": "Alimentador",       "nombre": "Cabo Domingo", "centro": "Barrancas" },
+  "A21": { "tipo": "Alimentador",       "nombre": "CGT",          "centro": "Barrancas" },
+  "A22": { "tipo": "Alimentador",       "nombre": "Kovacik",      "centro": "Barrancas", "comisionada": false },
+  "A23": { "tipo": "Alimentador",       "nombre": "Santa Rosa",   "centro": "Barrancas", "comisionada": false }
 }

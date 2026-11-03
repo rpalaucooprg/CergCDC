@@ -211,6 +211,11 @@ se normalizan con `norm_feeder`. Hoy: **Barrancas**, con `D7` y `A20`–`A23`.
   sale por A17: sumarla a la distribución del CDC la duplicaría. Además, que
   esta fuente falle no frena el SCADA. Tiene su propia tabla de estado
   (`centro_estado`) y su propio bloque en el poller.
+- **Nombres:** D7 Troncal 33 kV CGT, A20 Cabo Domingo, A21 CGT, A22 Kovacik,
+  A23 Santa Rosa. **A22 y A23 no están comisionadas** (celdas operables, líneas
+  todavía sin servicio): `"comisionada": false` en `celdas.json`. No cuentan en
+  `feedersOn`/`feedersTotal`; sus alarmas sí. El tablero las muestra apagadas
+  como "no comisionada". Al comisionarlas, borrar ese campo.
 - **Muestras y alarmas, en las tablas comunes.** `feeder_sample` y
   `alarm_event` (que ahora tiene columna `centro`). `/api/alarms` sigue
   devolviendo solo las del CDC por defecto: el tablero lo usa así.
@@ -449,7 +454,6 @@ algo similar reaparece, acá está el diagnóstico:
   `curl -s -m 5 http://192.168.0.31:5001/api/centrosdespacho | head -c 200`. Si
   no llega, el poller lo loguea una vez y `/api/v1/centros` muestra Barrancas
   degradado (o no lo muestra, si nunca hubo una lectura buena).
-- **Nombres de línea de A20–A23** (y de D7) en `celdas.json`: hoy en `null`.
 - **Tags congelados:** la fuente no trae timestamp. Si se colgara devolviendo
   200 con valores viejos (como pasó con la usina), hoy no se detecta.
 

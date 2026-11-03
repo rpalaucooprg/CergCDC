@@ -50,6 +50,10 @@ def totales(feeders: list[dict[str, Any]]) -> dict[str, Any]:
     (en Barrancas, el cable de 33 kV y los dos reductores) más el error de
     medición. NO se suman entre sí, que sería contar dos veces la energía."""
     alim = [f for f in feeders if f["kind"] == "alim"]
+    # Las no comisionadas no son "alimentadores apagados": no van en el total
+    # de feedersOn/feedersTotal. Su potencia y sus alarmas sí se suman (la
+    # celda es operable; si alguien la cierra, la energía es real).
+    alim_com = [f for f in alim if f.get("comisionada", True)]
     aux = [f for f in feeders if f["kind"] == "aux"]
     entradas = [f for f in feeders if f["kind"] == "entrada"]
     entrada_mw = sum(f["p"] for f in entradas if f["closed"])
@@ -66,8 +70,8 @@ def totales(feeders: list[dict[str, Any]]) -> dict[str, Any]:
         # Tensión de distribución: la de los alimentadores. La entrada puede
         # estar en otro nivel (D7 está en 33 kV) y promediarlas no significa nada.
         "vll": _avg([f["vll"] for f in alim if f["closed"] and f["vll"] > 1]),
-        "feedersOn": len([f for f in alim if f["closed"]]),
-        "feedersTotal": len(alim),
+        "feedersOn": len([f for f in alim_com if f["closed"]]),
+        "feedersTotal": len(alim_com),
         "alarmsActive": sum(f["alarmsActiveCount"] for f in feeders),
         "alarmsUnacked": sum(f["alarmsUnacked"] for f in feeders),
     }
@@ -97,6 +101,7 @@ def procesar(crudo: list[dict[str, Any]], ts_iso: str) -> tuple[dict[str, dict],
         if r in ROLES:
             f["kind"] = r
         f["centro"] = c
+        f["comisionada"] = celdas.comisionada(cid)
         grupos.setdefault(c, []).append(f)
 
     salida = {}

@@ -359,6 +359,8 @@ def run_centros():
     kinds = {f["id"]: f["kind"] for f in b["celdas"]}
     assert kinds["D7"] == "entrada" and kinds["A20"] == "alim", kinds
     assert all(f["centro"] == "Barrancas" for f in b["celdas"])
+    nombres = {f["id"]: f["name"] for f in b["celdas"]}
+    assert nombres["D7"] == "Troncal 33 kV CGT" and nombres["A20"] == "Cabo Domingo", nombres
     print(f"  OK: Barrancas con {ids}; D7 (33 kV, sale de la usina) es la entrada")
 
     print("\n=== Centros: totales sin contar dos veces la energía ===")
@@ -369,7 +371,12 @@ def run_centros():
     # cable de 33 kV y de los reductores, más medición. Si alguien suma la
     # entrada a la distribución, esto se dispara.
     assert 0 < t["diff"] < 0.1, t["diff"]
-    assert t["feedersOn"] == 2 and t["feedersTotal"] == 4, t
+    # A22 (Kovacik) y A23 (Santa Rosa) no están comisionadas: no cuentan como
+    # alimentadores apagados.
+    assert t["feedersOn"] == 2 and t["feedersTotal"] == 2, t
+    noc = {f["id"] for f in b["celdas"] if not f["comisionada"]}
+    assert noc == {"A22", "A23"}, noc
+    assert t["alarmsUnacked"] == 1   # la de A23 sigue contando: la celda es operable
     # La tensión es la de 13,2 kV: D7 está en 33 kV y no se promedia con ellas.
     assert 13 < t["vll"] < 14, t["vll"]
     print(f"  OK: entrada {t['entradaMW']} MW · distribución {t['distMW']:.3f} MW · "

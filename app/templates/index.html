@@ -2314,8 +2314,8 @@ function renderBarrDiagram(celdas){
   const xBaj = 830, yBus = 238;
   svg.appendChild(el("path", { d:`M 800 ${yC} H ${xBaj} V ${yBus}`, fill:"none", stroke:cAlim, "stroke-width":2.2 }));
   const n = Math.max(alims.length, 1);
-  const x0 = 900, paso = Math.min(150, (1190 - x0) / Math.max(n - 1, 1));
-  const busX1 = 680, busX2 = Math.max(x0 + paso * (n - 1) + 40, 1000);
+  const x0 = 862, paso = Math.min(150, (1186 - x0) / Math.max(n - 1, 1));
+  const busX1 = 680, busX2 = Math.min(Math.max(x0 + paso * (n - 1) + 40, 1000), 1228);
   svg.appendChild(el("path", { d:`M ${busX1} ${yBus} H ${busX2}`, stroke:"var(--text)", "stroke-width":4, "stroke-linecap":"round", opacity:.92 }));
   svg.appendChild(svgTxt(busX1 + 2, yBus - 12, "BARRA 13,2 kV",
     { "text-anchor":"start", "font-size":13, "font-family":"var(--font-display)", "font-weight":600, fill:"var(--muted)", "letter-spacing":".08em" }));
@@ -2325,7 +2325,8 @@ function renderBarrDiagram(celdas){
   alims.forEach((f, i) => {
     const x = x0 + i * paso;
     const color = f.out ? "var(--off)" : f.closed ? "var(--dist)" : "var(--off)";
-    const g = el("g", { class:"bay", tabindex:0, role:"button", "aria-label":`Celda ${f.id}` });
+    const g = el("g", { class:"bay", tabindex:0, role:"button", "aria-label":`Celda ${f.id}`,
+      ...(f.comisionada === false && !f.closed ? { opacity:.55 } : {}) });
     const t = el("title", {});
     t.appendChild(txt(`${f.id}${f.name ? " · "+f.name : ""} — ${feederStateText(f)} · barra ${fdBus(f)} · ${fmtMW(f.p)} MW · ${nf0.format(f.imax)} A`));
     g.appendChild(t);
@@ -2346,7 +2347,7 @@ function renderBarrDiagram(celdas){
     g.appendChild(svgTxt(x, 394, pOn ? nf1.format(f.p) : "—",
       { "font-size": pOn ? 19 : 14, "font-weight":700, "font-family":"var(--font-mono)", fill: pOn ? color : "var(--faint)", ...hal }));
     g.appendChild(svgTxt(x, 410, pOn ? `MW · ${nf0.format(f.imax)} A` : feederStateText(f),
-      { "font-size":12, "font-family":"var(--font-mono)", fill:"var(--muted)" }));
+      { "font-size": pOn ? 12 : 11, "font-family":"var(--font-mono)", fill:"var(--muted)" }));
     if(f.alarmsActiveCount) g.appendChild(el("circle", { cx:x+22, cy:341, r: f.alarmsUnacked ? 4.6 : 3.8, fill:"var(--bad)", class:"alarm-dot" }));
     g.addEventListener("click", ()=>openFeederDetail(f.id));
     g.addEventListener("keydown", e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); openFeederDetail(f.id); } });
@@ -2446,6 +2447,9 @@ const FD_PAD = { l:52, r:12, t:18, b:26 };
 const fd = { id:null, range:43200, metric:"p", data:null, hoverIdx:null };
 
 function feederStateText(f){
+  // Línea no comisionada (celdas.json): la celda es operable, pero abierta no
+  // es "fuera de servicio": la línea todavía no existe para la red.
+  if(f.comisionada === false && !f.closed) return "no comisionada";
   if(f.out) return "extraída";
   if(f.grounded) return "a tierra";
   if(f.state === "indefinida") return "indefinida";

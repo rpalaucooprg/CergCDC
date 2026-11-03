@@ -19,6 +19,10 @@ Campos opcionales, para las celdas de otros centros de distribución:
     el centro, aunque su interruptor esté en otro lado: D7 está en la usina y
     protege el cable de 33 kV que va a Barrancas. Su potencia no se suma a la
     distribuida, porque es la misma energía que después sale por A20–A23.
+  - "comisionada": false para una celda operable cuya línea todavía no está
+    en servicio (A22 Kovacik y A23 Santa Rosa en Barrancas). No cuenta como
+    alimentador apagado en los totales; sus alarmas sí cuentan, porque la
+    celda se puede operar.
 """
 from __future__ import annotations
 
@@ -72,6 +76,11 @@ def centro(cell_id: str) -> str | None:
     if fila is None:
         return None
     return fila.get("centro") or CDC
+
+
+def comisionada(cell_id: str) -> bool:
+    """False solo si celdas.json lo dice explícitamente."""
+    return (CELDAS.get(cell_id) or {}).get("comisionada", True) is not False
 
 
 def rol(cell_id: str) -> str | None:

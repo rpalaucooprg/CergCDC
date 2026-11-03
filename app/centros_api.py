@@ -30,7 +30,7 @@ from typing import Any
 
 from flask import Blueprint, jsonify, request
 
-from . import config, db
+from . import celdas, config, db
 
 bp = Blueprint("centros_v1", __name__, url_prefix="/api/v1")
 
@@ -71,7 +71,8 @@ def _todos() -> list[dict[str, Any]]:
         # snapshot no se toca, otros endpoints lo sirven tal cual.
         salida.append(_armar(
             "CDC", "ScadaVision /api/protection", snap.get("ts"), True, None,
-            [dict(f, centro="CDC") for f in snap.get("feeders", [])],
+            [dict(f, centro="CDC", comisionada=celdas.comisionada(f["id"]))
+             for f in snap.get("feeders", [])],
             snap.get("totals") or {}))
     for r in db.centro_read_todos():
         d = r["datos"]

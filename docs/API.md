@@ -82,11 +82,13 @@ a mano en `app/celdas.json`.
 
 ```json
 { "A0": { "nombre": "Chacra 11", "tipo": "Alimentador" },
-  "D7": { "nombre": null, "tipo": "Alimentador 33 kV", "centro": "Barrancas", "rol": "entrada" } }
+  "D7": { "nombre": "Troncal 33 kV CGT", "tipo": "Alimentador 33 kV", "centro": "Barrancas", "rol": "entrada" },
+  "A22": { "nombre": "Kovacik", "tipo": "Alimentador", "centro": "Barrancas", "comisionada": false } }
 ```
 
 Las celdas de otros centros traen además `centro` (sin ese campo, la celda es
-del CDC) y, si hace falta, `rol` (ver §4).
+del CDC) y, si hace falta, `rol` (ver §4). `comisionada: false` marca una celda
+operable cuya línea todavía no está en servicio.
 
 Los snapshots en vivo ya traen `name` inyectado, así que este endpoint es sobre
 todo para consumo externo y respaldo.
@@ -501,6 +503,11 @@ En el CDC, `totales` es el mismo objeto que `/api/state` → `totals` (con
 **`kind` de cada celda:** `alim` (alimentador), `entrada` (la línea que
 alimenta el centro), `aux` (servicios auxiliares) o `acople`. Las entradas no
 se cuentan en `distMW` ni en `feedersOn`.
+
+**`comisionada`** (bool, en todas las celdas de `/api/v1`): `false` en A22
+(Kovacik) y A23 (Santa Rosa), cuyas líneas todavía no están en servicio
+aunque la celda es operable. No cuentan en `feedersOn`/`feedersTotal`; su
+potencia y sus alarmas sí se suman.
 
 ### `GET /api/v1/centros`
 

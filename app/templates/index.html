@@ -199,8 +199,8 @@ section{margin-bottom:26px}
 .sw{width:14px; height:3px; border-radius:2px; display:inline-block}
 .sq{width:10px; height:10px; display:inline-block; border-radius:2px}
 .bay{cursor:pointer}
-#diagram .bay-label{fill:var(--text)}
-#diagram .bay-label.dim{fill:var(--faint)}
+#diagram .bay-label, #bcDiagram .bay-label{fill:var(--text)}
+#diagram .bay-label.dim, #bcDiagram .bay-label.dim{fill:var(--faint)}
 .bay:hover .bay-label, .bay:focus-visible .bay-label{fill:var(--dist)}
 @media (prefers-reduced-motion: no-preference){
   .alarm-dot{animation:blink 1.2s steps(2) infinite}
@@ -425,7 +425,8 @@ canvas#fdChart{width:100%; height:220px; display:block; cursor:crosshair}
 }
 /* La franja de KPI se comparte entre pestañas; el Resumen trae la suya,
    grande, y en Turbinas no aporta (habla de la planta, no de las máquinas). */
-body[data-vista="resumen"] #kpis, body[data-vista="turbinas"] #kpis{display:none}
+body[data-vista="resumen"] #kpis, body[data-vista="turbinas"] #kpis,
+body[data-vista="barrancas"] #kpis{display:none}
 
 /* ---------- Resumen ---------- */
 .rs-kpis{
@@ -457,6 +458,13 @@ body[data-vista="resumen"] #kpis, body[data-vista="turbinas"] #kpis{display:none
 .rs-alm-list{display:flex; flex-direction:column; gap:6px}
 .rs-alm .nm{color:var(--muted)}
 .rs-alm-more{font-size:var(--fs-sm); color:var(--muted); padding:2px 4px}
+
+/* ---------- Barrancas ---------- */
+.bc-aviso{border:1px solid rgba(255,209,102,.45); background:rgba(255,209,102,.06); color:#FFE3A3;
+  border-radius:9px; padding:8px 12px; font-size:var(--fs-sm); margin-bottom:10px}
+.bc-aviso[hidden]{display:none}
+/* Datos viejos (fuente caída o sin lectura nueva): el dibujo queda, apagado */
+#bcDiagram.viejo svg{opacity:.4}
 
 /* ---------- Historial de alarmas ---------- */
 table.alm-hist td{vertical-align:top}
@@ -595,8 +603,8 @@ html.pantalla .rs-kpi .val{font-size:clamp(2rem, 4.2vh, 3.6rem)}
 html.pantalla .rs-gen .pw{font-size:clamp(1.9rem, 4vh, 3.4rem)}
 
 /* Unifilar: el diagrama se ajusta al alto Y al ancho disponibles */
-html.pantalla #viewUnifilar .diagram-wrap{flex:1 1 auto; min-height:0; overflow:hidden}
-html.pantalla #viewUnifilar .diagram-wrap svg{width:100%; height:100%}
+html.pantalla #viewUnifilar .diagram-wrap, html.pantalla #viewBarrancas .diagram-wrap{flex:1 1 auto; min-height:0; overflow:hidden}
+html.pantalla #viewUnifilar .diagram-wrap svg, html.pantalla #viewBarrancas .diagram-wrap svg{width:100%; height:100%}
 
 /* Distribución: las 22 celdas en una pantalla; la tabla se desplaza por
    dentro si la ventana es muy baja */
@@ -696,6 +704,7 @@ html.tv .tsvg .val{font-size:19px}
       <button class="tab" id="tabUnifilar" role="tab" aria-selected="false" aria-controls="viewUnifilar" data-vista="unifilar" tabindex="-1">Unifilar</button>
       <button class="tab" id="tabGeneracion" role="tab" aria-selected="false" aria-controls="viewGeneracion" data-vista="generacion" tabindex="-1">Generación</button>
       <button class="tab" id="tabDistribucion" role="tab" aria-selected="false" aria-controls="viewDistribucion" data-vista="distribucion" tabindex="-1">Distribución</button>
+      <button class="tab" id="tabBarrancas" role="tab" aria-selected="false" aria-controls="viewBarrancas" data-vista="barrancas" tabindex="-1">Barrancas</button>
       <button class="tab" id="tabTurbinas" role="tab" aria-selected="false" aria-controls="viewTurbinas" data-vista="turbinas" tabindex="-1">Turbinas</button>
       <button class="tab" id="tabAlarmas" role="tab" aria-selected="false" aria-controls="viewAlarmas" data-vista="alarmas" tabindex="-1">Alarmas</button>
       </div>
@@ -900,6 +909,59 @@ html.tv .tsvg .val{font-size:19px}
     </div>
   </section>
 </div><!-- /viewDistribucion -->
+
+<div class="view" id="viewBarrancas" role="tabpanel" aria-labelledby="tabBarrancas" hidden>
+  <!-- Centro de distribución Barrancas. Fuente distinta del SCADA del CDC
+       (GET /api/v1/centros/barrancas); se sondea solo con esta pestaña a la vista. -->
+  <div class="kpis" id="bcKpis">
+    <div class="kpi" style="--kc:var(--gen)">
+      <div class="lbl">Entrada D7 · 33 kV</div>
+      <div class="val" id="bcEntrada">— <small>MW</small></div>
+      <div class="sub" id="bcEntradaSub">—</div>
+    </div>
+    <div class="kpi" style="--kc:var(--dist)">
+      <div class="lbl">Distribución 13,2 kV</div>
+      <div class="val" id="bcDist">— <small>MW</small></div>
+      <div class="sub" id="bcDistSub">—</div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">Cable + reductores</div>
+      <div class="val" id="bcDiff">— <small>MW</small></div>
+      <div class="sub" id="bcDiffSub">pérdidas entre D7 y A20–A23</div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">Tensión 13,2 kV</div>
+      <div class="val" id="bcVolt">— <small>kV</small></div>
+      <div class="sub" id="bcVoltSub">—</div>
+    </div>
+    <div class="kpi">
+      <div class="lbl">Alarmas activas</div>
+      <div class="val" id="bcAlarm">—</div>
+      <div class="sub" id="bcAlarmSub">—</div>
+    </div>
+  </div>
+
+  <section class="grow" aria-labelledby="hBarrancas">
+    <div class="sec-head">
+      <h2 id="hBarrancas" class="tag-dist">Unifilar Barrancas</h2>
+      <div class="rule"></div>
+      <span class="note" id="bcNote">—</span>
+    </div>
+    <div class="panel">
+      <div class="bc-aviso" id="bcAviso" role="status" hidden></div>
+      <div class="diagram-wrap" id="bcDiagram" role="img"
+           aria-label="Unifilar de Barrancas: A17 del CDC, elevadores, D7 y cable de 33 kV, reductores y alimentadores A20 a A23"></div>
+      <div class="legend">
+        <span><span class="sw" style="background:var(--gen)"></span> alimentación desde la usina</span>
+        <span><span class="sw" style="background:var(--dist)"></span> alimentador en servicio</span>
+        <span><span class="sw" style="background:var(--off)"></span> abierto / fuera de servicio</span>
+        <span><span class="sq" style="background:var(--dist)"></span> interruptor cerrado</span>
+        <span><span class="sq" style="border:1px solid var(--faint)"></span> interruptor abierto</span>
+        <span class="hint-mouse" style="margin-left:auto">clic en una celda para ver su histórico</span>
+      </div>
+    </div>
+  </section>
+</div><!-- /viewBarrancas -->
 
 <div class="view" id="viewTurbinas" role="tabpanel" aria-labelledby="tabTurbinas" hidden>
   <section aria-labelledby="hTurb">
@@ -2096,6 +2158,222 @@ function renderRsTecho(){
   sub.textContent = `margen ${m == null ? "—" : nfP.format(m)} MW · limita ${d.techo.limita}`;
 }
 
+/* ---------------- Barrancas ----------------
+   Centro de distribución alimentado desde el CDC:
+
+     A17 (13,2 kV) → 2 elevadores 13,2/33 kV → D7 (en la usina, protege el
+     cable de 33 kV) → cable → 2 reductores 33/13,2 kV → A20…A23
+
+   Los datos salen de GET /api/v1/centros/barrancas (otra fuente que el SCADA
+   del CDC; ver app/centros.py). Se sondea SOLO con la pestaña a la vista. A17
+   sale del snapshot del CDC, que llega por SSE. */
+const barr = { datos:null, error:null, timer:null };
+
+async function pollBarrancas(){
+  try{
+    barr.datos = await fetchJSON(`${API}/api/v1/centros/barrancas`);
+    barr.error = null;
+  }catch(e){
+    barr.error = String(e.message || e);
+  }
+  renderBarrancas();
+}
+function startBarrPoll(){
+  stopBarrPoll();
+  pollBarrancas();
+  barr.timer = setInterval(pollBarrancas, CFG.interval || 5000);
+}
+function stopBarrPoll(){ if(barr.timer){ clearInterval(barr.timer); barr.timer = null; } }
+
+function renderBarrancas(){
+  const d = barr.datos;
+  const aviso = $("#bcAviso");
+  if(!d){
+    aviso.hidden = false;
+    aviso.textContent = barr.error
+      ? `No se pudo consultar /api/v1/centros/barrancas: ${barr.error}.`
+      : "Esperando la primera lectura de Barrancas…";
+    $("#bcDiagram").innerHTML = "";
+    $("#bcNote").textContent = "sin datos";
+    return;
+  }
+  const T = d.totales || {};
+  const celdas = d.celdas || [];
+  const d7 = celdas.find(f => f.kind === "entrada");
+  $("#bcEntrada").innerHTML = `${T.entradaMW == null ? "—" : fmtMW(T.entradaMW)} <small>MW</small>`;
+  $("#bcEntradaSub").textContent = d7
+    ? `${feederStateText(d7)} · ${d7.vll > 1 ? nf1.format(d7.vll) + " kV" : "sin tensión"} · ${nf0.format(d7.imax)} A` : "—";
+  $("#bcDist").innerHTML = `${fmtMW(T.distMW || 0)} <small>MW</small>`;
+  $("#bcDistSub").textContent = `${T.feedersOn ?? "—"}/${T.feedersTotal ?? "—"} alimentadores en servicio`;
+  $("#bcDiff").innerHTML = `${T.diff == null ? "—" : fmtMW(T.diff)} <small>MW</small>`;
+  $("#bcDiffSub").textContent = (T.diff != null && T.entradaMW > 0.05)
+    ? `${nf1.format(T.diff / T.entradaMW * 100)} % de la entrada` : "pérdidas entre D7 y A20–A23";
+  $("#bcVolt").innerHTML = `${T.vll ? nfP.format(T.vll) : "—"} <small>kV</small>`;
+  $("#bcVoltSub").textContent = T.freq ? `${nf3.format(T.freq)} Hz` : "—";
+  $("#bcAlarm").textContent = String(T.alarmsActive ?? "—");
+  $("#bcAlarm").style.color = T.alarmsActive ? "var(--bad)" : "var(--text)";
+  $("#bcAlarmSub").textContent = T.alarmsActive ? `${T.alarmsUnacked} sin reconocer` : "sin alarmas activas";
+
+  // Vigencia: con datos viejos el dibujo queda, apagado, y se dice por qué.
+  aviso.hidden = !d.degradado && !barr.error;
+  aviso.textContent = barr.error
+    ? `Falló la última consulta (${barr.error}); se muestran los datos anteriores.`
+    : d.degradado ? `Datos de Barrancas desactualizados: ${d.motivo || "sin lectura nueva"}.` : "";
+  $("#bcDiagram").classList.toggle("viejo", !!(d.degradado || barr.error));
+  $("#bcNote").textContent = d.edad_s == null ? "—" : `lectura de hace ${d.edad_s} s`;
+
+  renderBarrDiagram(celdas);
+  try{ refreshFeederDetailLive(); }catch(e){}
+}
+
+/* Dos transformadores en paralelo entre x−40 y x+40, sobre la línea y. */
+function trafoPar(x, y, color){
+  const g = el("g", {});
+  const d = 19;
+  g.appendChild(el("path", {
+    d:`M ${x-40} ${y} H ${x-28} M ${x-28} ${y-d} V ${y+d} M ${x-28} ${y-d} H ${x-15} M ${x-28} ${y+d} H ${x-15}`
+     + ` M ${x+15} ${y-d} H ${x+28} M ${x+15} ${y+d} H ${x+28} M ${x+28} ${y-d} V ${y+d} M ${x+28} ${y} H ${x+40}`,
+    fill:"none", stroke:color, "stroke-width":2 }));
+  [y-d, y+d].forEach(yy => {
+    g.appendChild(el("circle", { cx:x-5, cy:yy, r:9.5, fill:"var(--panel)", stroke:color, "stroke-width":1.8 }));
+    g.appendChild(el("circle", { cx:x+5, cy:yy, r:9.5, fill:"none", stroke:color, "stroke-width":1.8 }));
+  });
+  return g;
+}
+
+function svgTxt(x, y, s, attrs){
+  const t = el("text", { x, y, "text-anchor":"middle", ...attrs });
+  t.appendChild(txt(s));
+  return t;
+}
+
+function renderBarrDiagram(celdas){
+  const wrap = $("#bcDiagram");
+  wrap.innerHTML = "";
+  const W = 1240, H = 440;
+  const svg = el("svg", { viewBox:`0 0 ${W} ${H}`, "aria-hidden":"true" });
+  const d7 = celdas.find(f => f.kind === "entrada");
+  const alims = celdas.filter(f => f.kind !== "entrada");
+  const a17 = state.feeders.find(f => f.id === "A17");
+  const hal = { "paint-order":"stroke", stroke:"var(--bg)", "stroke-width":"4px" };
+  const vivo = d7 && d7.closed && d7.p > 0.05;
+  const cAlim = vivo ? "var(--gen)" : "var(--off)";
+  const yC = 96;                      // línea de la cadena de alimentación
+  const xSep = 640;                   // límite usina | Barrancas
+
+  /* --- Usina | Barrancas --- */
+  svg.appendChild(el("path", { d:`M ${xSep} 22 V ${H-14}`, stroke:"var(--line)", "stroke-width":1.5, "stroke-dasharray":"6 6" }));
+  const rot = { "font-family":"var(--font-display)", "font-weight":600, "font-size":14, fill:"var(--muted)", "letter-spacing":".14em" };
+  svg.appendChild(svgTxt(xSep - 16, 30, "USINA · CDC", { ...rot, "text-anchor":"end" }));
+  svg.appendChild(svgTxt(xSep + 16, 30, "BARRANCAS", { ...rot, "text-anchor":"start" }));
+
+  /* --- Origen: A17 del CDC --- */
+  const gA17 = el("g", { class:"bay", tabindex:0, role:"button", "aria-label":"Celda A17 del CDC" });
+  const tA17 = el("title", {}); tA17.appendChild(txt("A17 · alimenta Barrancas por los elevadores (clic: histórico)")); gA17.appendChild(tA17);
+  gA17.appendChild(el("rect", { x:30, y:yC-34, width:132, height:68, rx:8, fill:"var(--panel-2)", stroke:"var(--line)", "stroke-width":1.4 }));
+  gA17.appendChild(svgTxt(96, yC-12, a17 && a17.name ? `A17 · ${truncName(a17.name)}` : "A17 · CDC",
+    { "font-size":12.5, "font-family":"var(--font-mono)", "font-weight":600, fill:"var(--text)" }));
+  gA17.appendChild(svgTxt(96, yC+14, a17 ? `${fmtMW(a17.p)} MW` : "—",
+    { "font-size":17, "font-family":"var(--font-mono)", "font-weight":700, fill: a17 && a17.closed ? "var(--dist)" : "var(--faint)" }));
+  gA17.appendChild(svgTxt(96, yC+29, "13,2 kV", { "font-size":11.5, "font-family":"var(--font-mono)", fill:"var(--muted)" }));
+  gA17.addEventListener("click", ()=>openFeederDetail("A17"));
+  svg.appendChild(gA17);
+
+  /* --- Elevadores, D7 y cable de 33 kV --- */
+  svg.appendChild(el("path", { d:`M 162 ${yC} H 200`, stroke:cAlim, "stroke-width":2.2 }));
+  svg.appendChild(trafoPar(240, yC, cAlim));
+  svg.appendChild(svgTxt(240, yC-34, "2 × 13,2/33 kV", { "font-size":12, "font-family":"var(--font-mono)", fill:"var(--muted)" }));
+  svg.appendChild(svgTxt(240, yC+50, "elevadores", { "font-size":11.5, "font-family":"var(--font-body)", fill:"var(--muted)" }));
+  svg.appendChild(el("path", { d:`M 280 ${yC} H 353`, stroke:cAlim, "stroke-width":2.2 }));
+
+  if(d7){
+    const g = el("g", { class:"bay", tabindex:0, role:"button", "aria-label":"Celda D7" });
+    const t = el("title", {});
+    t.appendChild(txt(`D7${d7.name ? " · "+d7.name : ""} — ${feederStateText(d7)} · ${fmtMW(d7.p)} MW · ${nf0.format(d7.imax)} A · ${nf1.format(d7.vll)} kV`));
+    g.appendChild(t);
+    const mode = d7.out ? "out" : d7.grounded ? "gnd" : d7.state === "indefinida" ? "undef" : d7.closed ? "closed" : "open";
+    g.appendChild(breakerSq(367, yC, mode, d7.alarmsUnacked ? "var(--bad)" : "var(--gen)"));
+    g.appendChild(svgTxt(367, yC-26, "D7", { "font-size":17, "font-family":"var(--font-display)", "font-weight":700, fill:"var(--text)", "letter-spacing":".05em" }));
+    g.appendChild(svgTxt(367, yC+34, vivo ? `${fmtMW(d7.p)} MW` : "—",
+      { "font-size":17, "font-family":"var(--font-mono)", "font-weight":700, fill: vivo ? "var(--gen)" : "var(--faint)", ...hal }));
+    g.appendChild(svgTxt(367, yC+50, `${d7.vll > 1 ? nf1.format(d7.vll) : "—"} kV · ${nf0.format(d7.imax)} A`,
+      { "font-size":11.5, "font-family":"var(--font-mono)", fill:"var(--muted)" }));
+    if(d7.alarmsActiveCount) g.appendChild(el("circle", { cx:389, cy:yC-30, r: d7.alarmsUnacked ? 4.6 : 3.8, fill:"var(--bad)", class:"alarm-dot" }));
+    g.addEventListener("click", ()=>openFeederDetail("D7"));
+    g.addEventListener("keydown", e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); openFeederDetail("D7"); } });
+    svg.appendChild(g);
+  }
+  svg.appendChild(el("path", { d:`M 381 ${yC} H 720`, stroke:cAlim, "stroke-width":3,
+    "stroke-dasharray": vivo ? "none" : "6 5" }));
+  svg.appendChild(svgTxt(510, yC-12, "cable 33 kV", { "font-size":12.5, "font-family":"var(--font-body)", fill:"var(--muted)", ...hal }));
+
+  /* --- Reductores y barra de 13,2 kV --- */
+  svg.appendChild(trafoPar(760, yC, cAlim));
+  svg.appendChild(svgTxt(760, yC-34, "2 × 33/13,2 kV", { "font-size":12, "font-family":"var(--font-mono)", fill:"var(--muted)" }));
+  svg.appendChild(svgTxt(760, yC+50, "reductores", { "font-size":11.5, "font-family":"var(--font-body)", fill:"var(--muted)" }));
+  const xBaj = 830, yBus = 238;
+  svg.appendChild(el("path", { d:`M 800 ${yC} H ${xBaj} V ${yBus}`, fill:"none", stroke:cAlim, "stroke-width":2.2 }));
+  const n = Math.max(alims.length, 1);
+  const x0 = 900, paso = Math.min(150, (1190 - x0) / Math.max(n - 1, 1));
+  const busX1 = 680, busX2 = Math.max(x0 + paso * (n - 1) + 40, 1000);
+  svg.appendChild(el("path", { d:`M ${busX1} ${yBus} H ${busX2}`, stroke:"var(--text)", "stroke-width":4, "stroke-linecap":"round", opacity:.92 }));
+  svg.appendChild(svgTxt(busX1 + 2, yBus - 12, "BARRA 13,2 kV",
+    { "text-anchor":"start", "font-size":13, "font-family":"var(--font-display)", "font-weight":600, fill:"var(--muted)", "letter-spacing":".08em" }));
+  svg.appendChild(el("circle", { cx:xBaj, cy:yBus, r:3.4, fill:cAlim }));
+
+  /* --- Alimentadores A20…A23 --- */
+  alims.forEach((f, i) => {
+    const x = x0 + i * paso;
+    const color = f.out ? "var(--off)" : f.closed ? "var(--dist)" : "var(--off)";
+    const g = el("g", { class:"bay", tabindex:0, role:"button", "aria-label":`Celda ${f.id}` });
+    const t = el("title", {});
+    t.appendChild(txt(`${f.id}${f.name ? " · "+f.name : ""} — ${feederStateText(f)} · barra ${fdBus(f)} · ${fmtMW(f.p)} MW · ${nf0.format(f.imax)} A`));
+    g.appendChild(t);
+    if(f.bus){
+      g.appendChild(el("path", { d:`M ${x} ${yBus} V 322`, fill:"none", stroke:color, "stroke-width":"1.8px",
+        "stroke-dasharray": f.closed ? "none" : "4 4" }));
+      g.appendChild(el("circle", { cx:x, cy:yBus, r:2.8, fill:"var(--text)" }));
+    } else {
+      // sin seccionador cerrado: muñón aislado, sin tocar la barra
+      g.appendChild(el("path", { d:`M ${x} ${yBus+22} V 322`, fill:"none", stroke:"var(--off)", "stroke-width":"1.8px", "stroke-dasharray":"4 4" }));
+    }
+    const mode = f.out ? "out" : f.grounded ? "gnd" : f.state === "indefinida" ? "undef" : f.closed ? "closed" : "open";
+    g.appendChild(breakerSq(x, 284, mode, f.alarmsUnacked ? "var(--bad)" : "var(--dist)"));
+    if(f.grounded) g.appendChild(groundSym(x, 322, "var(--bad)"));
+    g.appendChild(svgTxt(x, 346, f.id, { class:"bay-label" + (f.out ? " dim" : ""), "font-size":15, "font-family":"var(--font-mono)", "font-weight":600 }));
+    if(f.name) g.appendChild(svgTxt(x, 364, truncName(f.name), { "font-size":12.5, "font-family":"var(--font-body)", fill:"var(--muted)" }));
+    const pOn = f.closed && f.p > 0.01;
+    g.appendChild(svgTxt(x, 394, pOn ? nf1.format(f.p) : "—",
+      { "font-size": pOn ? 19 : 14, "font-weight":700, "font-family":"var(--font-mono)", fill: pOn ? color : "var(--faint)", ...hal }));
+    g.appendChild(svgTxt(x, 410, pOn ? `MW · ${nf0.format(f.imax)} A` : feederStateText(f),
+      { "font-size":12, "font-family":"var(--font-mono)", fill:"var(--muted)" }));
+    if(f.alarmsActiveCount) g.appendChild(el("circle", { cx:x+22, cy:341, r: f.alarmsUnacked ? 4.6 : 3.8, fill:"var(--bad)", class:"alarm-dot" }));
+    g.addEventListener("click", ()=>openFeederDetail(f.id));
+    g.addEventListener("keydown", e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); openFeederDetail(f.id); } });
+    svg.appendChild(g);
+  });
+
+  /* --- Balance de la cadena (abajo a la izquierda, del lado de la usina) --- */
+  const T = (barr.datos && barr.datos.totales) || {};
+  const filas = [
+    ["Entrada por D7", T.entradaMW],
+    ["Sale por A20–A23", T.distMW],
+    ["Cable 33 kV + reductores", T.diff],
+  ];
+  // A17 − D7: pérdida en los elevadores. Las dos lecturas vienen de fuentes y
+  // momentos distintos: es orientativa y puede dar levemente negativa.
+  if(a17 && d7 && vivo) filas.push(["Elevadores (A17 − D7) ≈", a17.p - d7.p]);
+  svg.appendChild(svgTxt(40, 214, "BALANCE", { ...rot, "text-anchor":"start" }));
+  filas.forEach(([k, v], i) => {
+    const y = 248 + i * 34;
+    svg.appendChild(svgTxt(40, y, k, { "text-anchor":"start", "font-size":14, "font-family":"var(--font-body)", fill:"var(--muted)" }));
+    svg.appendChild(svgTxt(470, y, v == null ? "—" : `${fmtMW(v)} MW`,
+      { "text-anchor":"end", "font-size":16, "font-family":"var(--font-mono)", "font-weight":600, fill:"var(--text)" }));
+  });
+
+  wrap.appendChild(svg);
+}
+
 /* ---------------- Historial de alarmas ----------------
    Cambios de estado registrados por el poller (GET /api/alarms), no una fila
    por ciclo. Se muestra la hora en que CERG REGISTRÓ el cambio (tsIngest),
@@ -2140,6 +2418,7 @@ function renderAll(){
   renderStatus();
   renderKpis(T);
   renderResumen(T);
+  if(vistaActual === "barrancas" && barr.datos) renderBarrDiagram(barr.datos.celdas || []);
   renderBusSummary();
   renderDiagram();
   renderGens();
@@ -2175,7 +2454,14 @@ function feederStateText(f){
 }
 function feederKindText(f){
   return f.kind==="aux" ? "Servicios auxiliares"
-       : f.kind==="acople" ? "Acople de barras" : "Alimentador";
+       : f.kind==="acople" ? "Acople de barras"
+       : f.kind==="entrada" ? "Alimentador 33 kV · entrada de Barrancas"
+       : f.centro && f.centro !== "CDC" ? `Alimentador · ${f.centro}` : "Alimentador";
+}
+/* Una celda por Id, sea del CDC (snapshot) o de Barrancas (sondeo propio). */
+function buscarCelda(id){
+  return state.feeders.find(x=>x.id === id)
+      || (barr.datos && (barr.datos.celdas || []).find(x=>x.id === id)) || null;
 }
 function fdBus(f){ return f.bus==="AB" ? "A+B" : (f.bus || "—"); }
 
@@ -2201,7 +2487,7 @@ function renderFeederKpis(f){
 function refreshFeederDetailLive(){
   const dlg = $("#feederDetail");
   if(!dlg || !dlg.open || !fd.id) return;
-  const f = state.feeders.find(x=>x.id === fd.id);
+  const f = buscarCelda(fd.id);
   if(!f) return;
   $("#fdSub").textContent = `${feederKindText(f)} · Barra ${fdBus(f)} · ${feederStateText(f)}`;
   renderFeederKpis(f);
@@ -2220,7 +2506,7 @@ function syncFdButtons(){
 }
 
 function openFeederDetail(id){
-  const f = state.feeders.find(x=>x.id === id) || null;
+  const f = buscarCelda(id);
   fd.id = id; fd.hoverIdx = null; fd.data = null;
   $("#fdTitle").textContent = (f && f.name) ? `${id} · ${f.name}` : id;
   $("#fdSub").textContent = f ? `${feederKindText(f)} · Barra ${fdBus(f)} · ${feederStateText(f)}` : "";
@@ -2957,7 +3243,7 @@ function stopTurbPoll(){ if(turb.timer){ clearInterval(turb.timer); turb.timer =
    Seis vistas por tema. La elegida queda en la URL (#unifilar…), así se puede
    guardar como favorito y la app de TV puede abrir una en particular, y
    queda recordada en este navegador. */
-const VISTAS = ["resumen", "unifilar", "generacion", "distribucion", "turbinas", "alarmas"];
+const VISTAS = ["resumen", "unifilar", "generacion", "distribucion", "barrancas", "turbinas", "alarmas"];
 const capVista = v => v[0].toUpperCase() + v.slice(1);
 let vistaActual = null;
 
@@ -2980,6 +3266,7 @@ function setView(name, { recordar = true, manual = true } = {}){
   // de TG3 que muestra el Resumen. El historial de alarmas, solo en su pestaña.
   if(name === "turbinas" || name === "resumen") startTurbPoll(); else stopTurbPoll();
   if(name === "alarmas") startAlmHist(); else stopAlmHist();
+  if(name === "barrancas") startBarrPoll(); else stopBarrPoll();
   renderTrend();   // un canvas oculto no se dibuja: se dibuja al mostrarse
 }
 document.querySelectorAll(".tabs .tab").forEach(t =>
@@ -3000,9 +3287,10 @@ window.addEventListener("hashchange", () => {
 
 /* Con la pestaña del navegador en segundo plano no hace falta sondear nada. */
 document.addEventListener("visibilitychange", ()=>{
-  if(document.hidden){ stopTurbPoll(); stopAlmHist(); return; }
+  if(document.hidden){ stopTurbPoll(); stopAlmHist(); stopBarrPoll(); return; }
   if(vistaActual === "turbinas" || vistaActual === "resumen") startTurbPoll();
   if(vistaActual === "alarmas") startAlmHist();
+  if(vistaActual === "barrancas") startBarrPoll();
 });
 
 /* ---------------- Rotación de pestañas ----------------

@@ -79,7 +79,7 @@ app/
     presion.py   # METAR de SAWE -> Open-Meteo -> base. Reloj propio (~20 min)
     ingesta.py   # lee la usina, detecta congelado, normaliza, calcula techo
     api_v1.py    # blueprint Flask /api/v1/turbinas/
-  templates/index.html  # dashboard: 6 pestañas, modo pantalla y modo TV (SSE + modo demo)
+  templates/index.html  # dashboard: 7 pestañas, modo pantalla y modo TV (SSE + modo demo)
 sql/schema.sql   # esquema PostgreSQL (histórico crudo)
 deploy/          # systemd units, env example, install.sh, lxc-bootstrap.sh, nginx (referencia)
 tests_integration.py  # prueba de flujo con SQLite (sin Postgres real)
@@ -214,7 +214,14 @@ se normalizan con `norm_feeder`. Hoy: **Barrancas**, con `D7` y `A20`–`A23`.
 - **Muestras y alarmas, en las tablas comunes.** `feeder_sample` y
   `alarm_event` (que ahora tiene columna `centro`). `/api/alarms` sigue
   devolviendo solo las del CDC por defecto: el tablero lo usa así.
-- **El tablero todavía no muestra Barrancas.** Solo la API.
+- **Pestaña Barrancas en el tablero:** unifilar de la cadena completa (A17 →
+  elevadores → D7 → cable → reductores → barra 13,2 kV → A20–A23) y balance.
+  Sondea `/api/v1/centros/barrancas` cada `CFG.interval` solo con la pestaña a
+  la vista; A17 sale del snapshot del CDC (SSE). "Elevadores (A17 − D7)" se
+  calcula en el front con lecturas de fuentes y momentos distintos: es
+  orientativo y puede dar levemente negativo. Con datos degradados el dibujo
+  queda apagado y un aviso dice por qué. El modal de celda sirve para D7 y
+  A20–A23 (`buscarCelda()`).
 
 ## Dominio: turbinas TG3/TG4 y techo de potencia (crítico)
 
@@ -306,11 +313,12 @@ ajuste su modelo.
 Rediseñado en octubre 2026 para pantallas grandes y el televisor del CDC; el
 plan, las mediciones y los desvíos están en `docs/PLAN_INTERFAZ.md`.
 
-- **Seis pestañas por tema:** Resumen (por defecto), Unifilar, Generación,
-  Distribución, Turbinas y Alarmas. La elegida va en la URL (`#unifilar`) y
-  queda recordada; `setView()` es el único punto que cambia de vista y
-  arranca/frena los sondeos (turbinas con Resumen o Turbinas a la vista;
-  historial de alarmas solo en su pestaña).
+- **Siete pestañas por tema:** Resumen (por defecto), Unifilar, Generación,
+  Distribución, Barrancas, Turbinas y Alarmas. La elegida va en la URL
+  (`#unifilar`) y queda recordada; `setView()` es el único punto que cambia de
+  vista y arranca/frena los sondeos (turbinas con Resumen o Turbinas a la
+  vista; historial de alarmas y Barrancas, solo en su pestaña). Barrancas no
+  está en la rotación del modo TV.
 - **Tipografía por tokens** (`--fs-xs` … `--fs-3xl`, en rem). El rem crece con
   la pantalla. **No volver a poner font-size en px** en el CSS de la página;
   la excepción son los textos de SVG (unifilar, esquema de turbina), que van
@@ -444,7 +452,6 @@ algo similar reaparece, acá está el diagnóstico:
 - **Nombres de línea de A20–A23** (y de D7) en `celdas.json`: hoy en `null`.
 - **Tags congelados:** la fuente no trae timestamp. Si se colgara devolviendo
   200 con valores viejos (como pasó con la usina), hoy no se detecta.
-- **Mostrarlo en el tablero** (pestaña Distribución o una propia).
 
 ### Turbinas (backend y API ya hechos; falta lo de arriba)
 

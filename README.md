@@ -115,8 +115,8 @@ Esquema `turbinas` (fuente distinta: la API de la usina, no ScadaVision):
 - `turbinas.lectura` — histórico curado, una fila por máquina por ciclo.
 - `turbinas.tope_ngg` — vista para recalibrar y vigilar degradación del compresor.
 
-> **Retención:** por ahora se guarda **todo crudo**. A ~5 s/ciclo, `feeder_sample`
-> crece ~450k filas/día. Postgres lo maneja por meses; cuando haga falta, ver el
+> **Retención:** por ahora se guarda **todo crudo**. A ~2,5 s/ciclo, `feeder_sample`
+> crece ~900k filas/día (26 celdas, CDC + Barrancas). Postgres lo maneja por meses; cuando haga falta, ver el
 > bloque NOTA en `sql/schema.sql` (particionado, downsampling o TimescaleDB).
 
 ## Turbinas: datos de funcionamiento y techo de potencia

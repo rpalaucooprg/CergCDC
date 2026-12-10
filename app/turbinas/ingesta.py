@@ -36,7 +36,8 @@ from .presion import Presion, ServicioPresion
 log = logging.getLogger("cerg.turbinas")
 
 # Lecturas idénticas seguidas que hacen sospechar de un tag pegado aguas arriba.
-# A 5 s por ciclo, 6 son ~30 s sin que se mueva ni el último dígito.
+# A 2,5 s por ciclo, 6 son ~15 s sin que se mueva ni el último dígito (la
+# usina cambia cada ~1 s, así que en marcha normal nunca se repite tanto).
 CONGELADO_UMBRAL = 6
 
 # Por encima de esta velocidad del generador de gas la máquina está en marcha.

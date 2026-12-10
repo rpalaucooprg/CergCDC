@@ -35,8 +35,13 @@ def _bool(name: str, default: bool) -> bool:
 # publica https://scadavision.cooprg.net (verificado: respuestas idénticas), y
 # el mismo que sirve /api/centrosdespacho.
 SCADA_BASE = os.environ.get("CDC_SCADA_BASE", "http://192.168.0.31:5001").rstrip("/")
-SCADA_TIMEOUT = _float("CDC_SCADA_TIMEOUT", 8.0)
-POLL_INTERVAL = _float("CDC_POLL_INTERVAL", 5.0)          # segundos entre ciclos
+# Las fuentes locales responden en ~15 ms: 2 s de timeout es un margen de 100x
+# y evita que una fuente colgada estire el ciclo muy por encima de 2,5 s.
+SCADA_TIMEOUT = _float("CDC_SCADA_TIMEOUT", 2.0)
+# Segundos entre ciclos. 2,5 s: medido en 12/2026, las celdas cambian cada
+# ~0,5-1 s, los generadores cada ~2 s y Barrancas cada ~1,6 s, así que cada
+# lectura trae datos nuevos. Ojo: el histórico crece al doble que a 5 s.
+POLL_INTERVAL = _float("CDC_POLL_INTERVAL", 2.5)
 POLL_MAX_BACKOFF = _float("CDC_POLL_MAX_BACKOFF", 60.0)   # backoff máximo ante fallos
 
 # --- PostgreSQL ---
@@ -77,7 +82,7 @@ SSE_KEEPALIVE = _float("CDC_SSE_KEEPALIVE", 20.0)
 # celdas.json (campo "centro"): la fuente no trae ese dato.
 CENTROS_ENABLED = _bool("CDC_CENTROS_ENABLED", True)
 CENTROS_BASE = os.environ.get("CDC_CENTROS_BASE", "http://192.168.0.31:5001").rstrip("/")
-CENTROS_TIMEOUT = _float("CDC_CENTROS_TIMEOUT", 4.0)
+CENTROS_TIMEOUT = _float("CDC_CENTROS_TIMEOUT", 2.0)
 # Sin una lectura buena en este tiempo, el centro se informa degradado. Vale
 # también para el CDC en /api/v1/centros (snapshot que no avanza).
 CENTROS_VIGENCIA_S = _int("CDC_CENTROS_VIGENCIA_S", 60)
@@ -87,9 +92,10 @@ CENTROS_VIGENCIA_S = _int("CDC_CENTROS_VIGENCIA_S", 60)
 # lo consumen sistemas legacy. CergCDC es un cliente más.
 TURB_ENABLED = _bool("CDC_TURB_ENABLED", True)
 TURB_BASE = os.environ.get("CDC_TURB_BASE", "http://179.62.127.28:5000").rstrip("/")
-TURB_TIMEOUT = _float("CDC_TURB_TIMEOUT", 4.0)
-# Cada cuántos ciclos del poller se leen las turbinas. Aguas arriba el .whg se
-# refresca cada 5 s: con POLL_INTERVAL=5 no tiene sentido leer más seguido.
+TURB_TIMEOUT = _float("CDC_TURB_TIMEOUT", 2.0)
+# Cada cuántos ciclos del poller se leen las turbinas. Medido en 12/2026, la
+# API de la usina cambia cada ~1 s: con POLL_INTERVAL=2.5 conviene leer en
+# todos los ciclos (1). Subirlo solo si aguas arriba se vuelve más lento.
 TURB_EVERY = max(1, _int("CDC_TURB_EVERY", 1))
 # Objetivo de T54 para el techo de TG3. Es POLÍTICA del CDC (cuidar vida de
 # partes calientes), no consigna del control: el limitador real está más arriba.

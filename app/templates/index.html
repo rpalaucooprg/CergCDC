@@ -1302,6 +1302,7 @@ async function loadTrendHistory(intento = 1){
   try{
     const range = CFG.trendRange || 8*3600;
     const data = await fetchJSON(`${API}/api/trend?range=${range}`, 30000);
+    if(data.bucket_seconds) state.trendBucketS = data.bucket_seconds;
     const times = data.ts || [];
     state.history = times.map((t, i) => {
       const gensP = {};
@@ -1317,12 +1318,25 @@ async function loadTrendHistory(intento = 1){
 
 /* Empuja el snapshot vigente al buffer del trend en vivo. El recorte es por
    TIEMPO (ventana elegida), no por cantidad: así el gráfico siempre muestra
-   exactamente el rango seleccionado y el buffer no crece sin límite. */
+   exactamente el rango seleccionado y el buffer no crece sin límite.
+
+   UN punto por intervalo del gráfico (el mismo bucket que usa /api/trend:
+   ventana/600), no uno por snapshot: el último punto se actualiza hasta que
+   empieza el intervalo siguiente. Dos razones: el eje X se dibuja por índice,
+   así que puntos en vivo cada 2,5 s junto a históricos cada 144 s (ventana de
+   24 h) estiraban la última hora sobre medio gráfico; y con el tope de 5000
+   puntos, a 2,5 s las ventanas largas perdían su comienzo a las ~3,5 h. */
+function trendBucketMs(){
+  return Math.max(1000, (state.trendBucketS || (CFG.trendRange || 3600) / 600) * 1000);
+}
 function pushLiveTrendPoint(){
   const gensP = {};
   state.gens.forEach(g => { gensP[g.id] = g.pMW; });
   const now = state.lastOk ? state.lastOk.getTime() : Date.now();
-  state.history.push({ t: now, gens: gensP });
+  const H = state.history, b = trendBucketMs();
+  const ult = H[H.length - 1];
+  if(ult && Math.floor(ult.t / b) === Math.floor(now / b)) H[H.length - 1] = { t: now, gens: gensP };
+  else H.push({ t: now, gens: gensP });
   trimHistory(now);
 }
 function trimHistory(now){

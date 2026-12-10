@@ -51,7 +51,7 @@ seguro sondear.
 
 ### Frescura del dato
 
-El poller corre cada ~5 s. Los endpoints de turbinas y de centros traen
+El poller corre cada ~2,5 s. Los endpoints de turbinas y de centros traen
 `edad_s` (segundos desde la lectura) justamente para que el consumidor pueda
 decidir si el dato le sirve sin tener que parsear fechas. En los de planta,
 mirá `ts`.
@@ -243,7 +243,9 @@ data: {…mismo objeto que /api/state…}
 : keepalive
 ```
 
-- Manda el estado actual **apenas se conecta**, después uno por ciclo (~5 s).
+- Manda el estado actual **apenas se conecta**, después uno por ciclo (~2,5 s).
+  Cada snapshot pesa ~8 KB y viaja sin comprimir: ~290 MB por día por cliente
+  conectado todo el día.
 - Comentarios `: keepalive` cada 20 s para que ningún proxy corte la conexión.
 - Desde el navegador: `new EventSource("/api/stream")` y escuchar `snapshot`
   (es un evento con nombre, no el `message` por defecto).

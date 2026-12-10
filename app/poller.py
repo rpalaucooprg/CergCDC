@@ -35,8 +35,8 @@ logging.basicConfig(
 )
 log = logging.getLogger("cerg.poller")
 
-# httpx registra CADA request en INFO. Con 4 consultas por ciclo cada 5 s son
-# ~69.000 lineas por dia que tapan las utiles (presion, degradado, alarmas) en
+# httpx registra CADA request en INFO. Con 5 consultas por ciclo cada 2,5 s son
+# ~170.000 lineas por dia que tapan las utiles (presion, degradado, alarmas) en
 # el journal. Se sube a WARNING: los fallos siguen quedando registrados, y el
 # resultado de cada ciclo ya se loguea aca.
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -79,7 +79,7 @@ def one_cycle(client: httpx.Client) -> None:
 
 
 # Último resultado informado de la fuente de centros (None = todavía nada) y
-# avisos ya registrados: se loguean al cambiar, no en cada vuelta de 5 s.
+# avisos ya registrados: se loguean al cambiar, no en cada vuelta.
 _centros_ok: bool | None = None
 _centros_avisos: set[str] = set()
 
@@ -122,7 +122,7 @@ def ciclo_centros(client: httpx.Client) -> None:
 
 
 # Último estado de degradación informado por máquina. Solo para no repetir la
-# misma línea cada 5 s: el detalle de cada vuelta va a DEBUG.
+# misma línea en cada vuelta: el detalle va a DEBUG.
 _turb_degradado: dict[str, bool] = {}
 
 

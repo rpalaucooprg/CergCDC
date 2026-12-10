@@ -40,7 +40,7 @@ de las consultas paralelas al SCADA. El poller es **único**; el web solo lee de
 la base.
 
 - **`cerg-poller.service`** — único proceso que habla con el SCADA. Bucle cada
-  5 s: consulta `/api/protection` y `/api/genprotection`, normaliza, persiste
+  **2,5 s** (`CDC_POLL_INTERVAL`; antes 5 s): consulta `/api/protection` y `/api/genprotection`, normaliza, persiste
   (snapshot + muestras crudas + eventos de alarma) y hace `pg_notify`. En la
   misma vuelta lee la **API de la usina** (`/api/tg3`, `/api/tg4`), que es un
   servidor distinto, y persiste los datos de funcionamiento de las turbinas y
@@ -51,6 +51,12 @@ la base.
   no por internet: es el mismo servidor que `https://scadavision.cooprg.net`
   (verificado: respuestas idénticas) y el que sirve `/api/centrosdespacho`.
   La URL pública queda como respaldo si la red interna no llega.
+- **Ritmo (medido en 12/2026):** celdas cambian cada ~0,5–1 s, generadores cada
+  ~2 s, Barrancas ~1,6 s y la usina ~1 s; responden en ~15 ms. A 2,5 s cada
+  lectura trae datos nuevos. Timeouts de 2 s (SCADA, usina, centros): una
+  fuente colgada no estira el ciclo más allá de eso. El ciclo es UNO para todas
+  las fuentes: si el SCADA falla, el backoff (×1,5 hasta 60 s) también espacia
+  la usina y Barrancas.
 - **`cerg-web.service`** — Gunicorn con worker **gevent**, sirve el HTML y
   mantiene las conexiones SSE. Nunca toca el SCADA.
 
@@ -345,6 +351,10 @@ plan, las mediciones y los desvíos están en `docs/PLAN_INTERFAZ.md`.
   leer el estado del tablero".
 - Antes de dar por bueno un cambio de layout, medir con `tests_ui/medir_ui.js`
   en 1920×1080, 1366×768 y `?tv=1`.
+- **Tendencia en vivo: un punto por intervalo del gráfico** (ventana/600, el
+  mismo bucket que `/api/trend`), no uno por snapshot. El eje X se dibuja por
+  índice: puntos cada 2,5 s junto a históricos cada 144 s deformaban la
+  ventana de 24 h, y el tope de 5000 puntos la recortaba a las ~3,5 h.
 
 ### Vista de turbinas en el tablero
 
@@ -387,9 +397,9 @@ Esquema `turbinas` (fuente distinta, por eso no se mezcla con `gen_sample`):
 - `turbinas.estado` — una fila por máquina, reescrita cada ciclo, con el
   registro enriquecido completo **incluido el crudo**. De ahí salen `/actual` y
   `/crudo` sin re-derivar nada.
-- `turbinas.lectura` — histórico curado, una fila por máquina por ciclo (~35k
-  filas/día entre las dos). **El crudo NO va acá**: son ~3 kB por lectura, que a
-  5 s serían ~1,5 GB/mes. Lo que sirve para recalibrar son los insumos, y esos
+- `turbinas.lectura` — histórico curado, una fila por máquina por ciclo (~70k
+  filas/día entre las dos a 2,5 s). **El crudo NO va acá**: son ~3 kB por
+  lectura, que a 2,5 s serían ~3 GB/mes. Lo que sirve para recalibrar son los insumos, y esos
   van como columnas — incluida `p_estacion_hpa`, que es justamente lo que le
   falta al histórico de `scada.tg3` (MySQL) para ser reajustable por sí solo.
   Nombres genéricos a propósito: `t_escape_c` es T54 en TG3 y T48 en TG4.
@@ -398,8 +408,9 @@ Esquema `turbinas` (fuente distinta, por eso no se mezcla con `gen_sample`):
   más de 1 %, hay ensuciamiento de compresor o VSV mal calados. Es una consulta
   SQL, no un proyecto.
 
-**Retención:** por ahora se guarda TODO crudo (decisión tomada). A ~5 s/ciclo,
-`feeder_sample` crece ~450k filas/día. Postgres lo maneja por meses. Cuando haga
+**Retención:** por ahora se guarda TODO crudo (decisión tomada). A ~2,5 s/ciclo,
+`feeder_sample` crece ~900k filas/día (26 celdas), ~5 GB/mes estimados entre
+todas las tablas: definir retención pronto. Postgres lo maneja por meses. Cuando haga
 falta, ver la NOTA en `sql/schema.sql` (particionado / downsampling / TimescaleDB).
 
 ## Trampas ya descubiertas (NO repetir)
@@ -433,6 +444,9 @@ algo similar reaparece, acá está el diagnóstico:
   porque el repo tenía `127.0.0.1`: **confirmar que el repo ya tiene `0.0.0.0`**
   para que `install.sh` no lo vuelva a pisar. (Si el server sigue necesitando el
   cambio manual, es porque este archivo del repo quedó viejo.)
+- **Tráfico SSE:** cada snapshot (~8 KB) viaja sin comprimir: ~290 MB/día por
+  pantalla abierta 24/7 a 2,5 s, y cada cliente relee el snapshot de la base en
+  cada ciclo. Con muchas pantallas, comprimir el stream o mandar diferencias.
 - **Reverse proxy en IPFire:** `deploy/nginx-cerg-cdc.conf` es solo REFERENCIA
   para configurar el proxy en el IPFire. Lo crítico para el SSE:
   `proxy_buffering off` en `location /api/stream`, si no las actualizaciones en
@@ -472,7 +486,7 @@ algo similar reaparece, acá está el diagnóstico:
   si las dos dan el mismo techo la integración está bien. Recién ahí se puede
   jubilar la standalone: sus coeficientes viven en el HTML y recalibrar implica
   editarla a mano.
-- **SSE:** la vista de turbinas **sondea** (`GET /actual` cada 5 s, solo con la
+- **SSE:** la vista de turbinas **sondea** (`GET /actual` cada `CFG.interval`, 5 s, solo con la
   pestaña visible), no usa SSE. Para pasarla a SSE hay que emitir `pg_notify` en
   `db.turb_write` y agregar el canal al listener. Hoy NO se emite: no hay nadie
   escuchando y sería código muerto.

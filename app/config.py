@@ -31,7 +31,10 @@ def _bool(name: str, default: bool) -> bool:
 
 
 # --- SCADA ---
-SCADA_BASE = os.environ.get("CDC_SCADA_BASE", "https://scadavision.cooprg.net").rstrip("/")
+# ScadaVision en la red local: no depende de internet. Es el mismo servidor que
+# publica https://scadavision.cooprg.net (verificado: respuestas idénticas), y
+# el mismo que sirve /api/centrosdespacho.
+SCADA_BASE = os.environ.get("CDC_SCADA_BASE", "http://192.168.0.31:5001").rstrip("/")
 SCADA_TIMEOUT = _float("CDC_SCADA_TIMEOUT", 8.0)
 POLL_INTERVAL = _float("CDC_POLL_INTERVAL", 5.0)          # segundos entre ciclos
 POLL_MAX_BACKOFF = _float("CDC_POLL_MAX_BACKOFF", 60.0)   # backoff máximo ante fallos

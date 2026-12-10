@@ -47,6 +47,10 @@ la base.
   el techo de potencia de TG3 (ver *Turbinas*). Ese bloque tiene su propio
   manejo de error: si la usina no responde, no frena la adquisición del SCADA
   ni dispara su backoff.
+- **ScadaVision se lee por la red local** (`CDC_SCADA_BASE=http://192.168.0.31:5001`),
+  no por internet: es el mismo servidor que `https://scadavision.cooprg.net`
+  (verificado: respuestas idénticas) y el que sirve `/api/centrosdespacho`.
+  La URL pública queda como respaldo si la red interna no llega.
 - **`cerg-web.service`** — Gunicorn con worker **gevent**, sirve el HTML y
   mantiene las conexiones SSE. Nunca toca el SCADA.
 

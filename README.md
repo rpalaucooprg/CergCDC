@@ -166,7 +166,7 @@ psql -d cerg_cdc -f sql/schema.sql
 
 # Variables (o exportar a mano)
 export CDC_DATABASE_URL=postgresql://localhost/cerg_cdc
-export CDC_SCADA_BASE=https://scadavision.cooprg.net
+export CDC_SCADA_BASE=http://192.168.0.31:5001
 
 # Terminal 1: poller
 python -m app.poller

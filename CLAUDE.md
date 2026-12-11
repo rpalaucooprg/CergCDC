@@ -408,10 +408,17 @@ Esquema `turbinas` (fuente distinta, por eso no se mezcla con `gen_sample`):
   más de 1 %, hay ensuciamiento de compresor o VSV mal calados. Es una consulta
   SQL, no un proyecto.
 
-**Retención:** por ahora se guarda TODO crudo (decisión tomada). A ~2,5 s/ciclo,
-`feeder_sample` crece ~900k filas/día (26 celdas), ~5 GB/mes estimados entre
-todas las tablas: definir retención pronto. Postgres lo maneja por meses. Cuando haga
-falta, ver la NOTA en `sql/schema.sql` (particionado / downsampling / TimescaleDB).
+**Retención: ventana rodante de 90 días** (`CDC_RETENCION_DIAS`; 0 = no borrar).
+El sistema es de monitoreo, no un archivo. El poller borra lo más viejo cada
+hora (`CDC_RETENCION_CADA_MIN`) en un hilo aparte, en lotes de 20.000 filas con
+una transacción cada uno (`db.purgar_historico`), de `feeder_sample`,
+`gen_sample`, `alarm_event`, `turbinas.lectura` y `turbinas.presion`. El estado
+vigente no se toca. El DELETE no achica los archivos: autovacuum libera el
+espacio y se reusa, así que con la ventana estable el disco deja de crecer.
+A 2,5 s/ciclo son ~900k filas/día en `feeder_sample` (~80 M en la ventana).
+**Ojo con `turbinas.lectura`:** era el dataset para recalibrar el techo de TG3
+y ajustar el de TG4. Con 90 días hay que exportarlo antes si se quiere
+juntar un año de estaciones (TG3 tiene además todo en `scada.tg3`, MySQL).
 
 ## Trampas ya descubiertas (NO repetir)
 

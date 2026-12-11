@@ -198,6 +198,59 @@ def centros_marcar_falla(motivo: str) -> None:
 
 
 # ------------------------------------------------------------------
+# Retención: ventana rodante de N días
+# ------------------------------------------------------------------
+# (tabla, columna de tiempo). Todas tienen índice por esa columna, así que
+# encontrar lo viejo es barato. El estado vigente (current_snapshot,
+# alarm_state, centro_estado, turbinas.estado) NO está acá a propósito.
+_RETENCION = (
+    ("feeder_sample", "ts"),
+    ("gen_sample", "ts"),
+    ("alarm_event", "ts_ingest"),
+    ("turbinas.lectura", "ts"),
+    ("turbinas.presion", "observada"),
+)
+_PURGA_LOTE = 20000
+
+
+def purgar_historico(dias: int, seguir=lambda: True) -> dict[str, int]:
+    """Borra las filas más viejas que `dias` de las tablas históricas.
+
+    En lotes de _PURGA_LOTE filas, cada uno en su propia transacción: así no
+    hay una transacción gigante que bloquee ni infle el WAL el día que haya
+    mucho para borrar (por ejemplo, la primera vez). `seguir()` se consulta
+    entre lotes para cortar limpio al apagar el servicio.
+
+    El DELETE no achica los archivos: autovacuum marca el espacio como libre y
+    las filas nuevas lo reusan, así que con la ventana estable el tamaño en
+    disco deja de crecer. No hace falta VACUUM FULL.
+
+    Devuelve {tabla: filas borradas}."""
+    borradas: dict[str, int] = {}
+    with get_pool().connection() as conn:
+        for tabla, col in _RETENCION:
+            total = 0
+            while seguir():
+                cur = conn.execute(
+                    f"""
+                    DELETE FROM {tabla} WHERE ctid IN (
+                        SELECT ctid FROM {tabla}
+                        WHERE {col} < now() - make_interval(days => %s)
+                        LIMIT %s)
+                    """,
+                    (dias, _PURGA_LOTE),
+                )
+                n = cur.rowcount
+                conn.commit()
+                total += n
+                if n < _PURGA_LOTE:
+                    break
+            if total:
+                borradas[tabla] = total
+    return borradas
+
+
+# ------------------------------------------------------------------
 # Lecturas (web)
 # ------------------------------------------------------------------
 def read_snapshot() -> dict[str, Any] | None:

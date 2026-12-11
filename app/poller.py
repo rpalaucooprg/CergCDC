@@ -21,6 +21,7 @@ import logging
 import os
 import signal
 import sys
+import threading
 import time
 from datetime import datetime, timezone
 
@@ -153,6 +154,27 @@ def _log_turbina(reg: dict) -> None:
         log.debug(detalle)
 
 
+def _purga_periodica() -> None:
+    """Hilo aparte: borra el histórico más viejo que CDC_RETENCION_DIAS, al
+    arrancar y después cada CDC_RETENCION_CADA_MIN. Va en su propio hilo para
+    que borrar (que el primer día puede ser mucho) no demore la lectura de
+    las fuentes."""
+    proxima = 0.0
+    while _running:
+        if time.monotonic() >= proxima:
+            proxima = time.monotonic() + config.RETENCION_CADA_MIN * 60
+            try:
+                inicio = time.monotonic()
+                borradas = db.purgar_historico(config.RETENCION_DIAS, lambda: _running)
+                if borradas:
+                    detalle = ", ".join(f"{t} {n}" for t, n in borradas.items())
+                    log.info("retención %s días: borradas %s (%.1f s)",
+                             config.RETENCION_DIAS, detalle, time.monotonic() - inicio)
+            except Exception:  # noqa: BLE001
+                log.exception("fallo de la purga de histórico")
+        time.sleep(1)
+
+
 def _crear_ingesta():
     """Ingesta de turbinas, o None si está deshabilitada o no se puede armar."""
     if not config.TURB_ENABLED:
@@ -181,6 +203,12 @@ def main() -> int:
 
     backoff = config.POLL_INTERVAL
     ingesta = _crear_ingesta()
+    if config.RETENCION_DIAS > 0:
+        threading.Thread(target=_purga_periodica, name="purga", daemon=True).start()
+        log.info("retención activa: %s días, purga cada %s min",
+                 config.RETENCION_DIAS, config.RETENCION_CADA_MIN)
+    else:
+        log.info("retención deshabilitada (CDC_RETENCION_DIAS=0): se guarda todo")
     if config.CENTROS_ENABLED:
         log.info("lectura de centros activa contra %s", config.CENTROS_BASE)
     else:

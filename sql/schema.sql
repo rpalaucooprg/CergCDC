@@ -2,8 +2,8 @@
 -- CERG - CDC - Esquema de base de datos (historico crudo)
 -- PostgreSQL 12+
 --
--- Se guardan muestras crudas cada ciclo de poll. Sin politica de
--- retencion por ahora (decision: "guardar todo crudo"); ver NOTA al final.
+-- Se guardan muestras crudas cada ciclo de poll, en una ventana rodante
+-- de CDC_RETENCION_DIAS (90 por defecto); ver NOTA al final.
 -- =====================================================================
 
 -- ------------------------------------------------------------------
@@ -259,12 +259,12 @@ WHERE ngg_rpm IS NOT NULL
   AND ngg_max_rpm - ngg_rpm < 40;
 
 -- =====================================================================
--- NOTA sobre retencion (pendiente de decidir):
--- A ~5 s por ciclo, feeder_sample crece ~450k filas/dia y gen_sample
--- ~70k/dia. Postgres lo maneja sin problema por meses, pero conviene
--- definir a futuro una de estas estrategias:
---   (a) particionado por rango de tiempo (pg_partman / PARTITION BY RANGE)
---   (b) downsampling: crudo N dias + agregados por minuto para lo viejo
---   (c) TimescaleDB (hypertables + retention policies)
--- Por ahora: TODO CRUDO. Dejar este bloque como recordatorio.
+-- NOTA sobre retencion (decidido 12/2026):
+-- El sistema es de monitoreo, no un archivo: se guardan los ultimos
+-- CDC_RETENCION_DIAS (90) y el poller borra lo anterior cada hora, en
+-- lotes (db.purgar_historico). Tablas: feeder_sample, gen_sample,
+-- alarm_event, turbinas.lectura, turbinas.presion. A 2,5 s por ciclo,
+-- feeder_sample tiene ~900k filas/dia, ~80 M en la ventana.
+-- Si algun dia el DELETE por lotes se vuelve pesado, la salida es
+-- particionar por rango de tiempo y borrar particiones enteras.
 -- =====================================================================

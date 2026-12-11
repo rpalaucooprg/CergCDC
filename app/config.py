@@ -67,6 +67,16 @@ if not DATABASE_URL:
 # Canal LISTEN/NOTIFY para el fan-out de SSE.
 NOTIFY_CHANNEL = os.environ.get("CDC_NOTIFY_CHANNEL", "cdc_snapshot")
 
+# --- Retención del histórico ---
+# CergCDC es un sistema de monitoreo, no un archivo: guarda los últimos N días
+# y borra lo anterior a medida que avanza (ventana rodante). 0 = no borrar.
+# Aplica a feeder_sample, gen_sample, alarm_event, turbinas.lectura y
+# turbinas.presion; el estado vigente (snapshot, alarm_state, centro_estado,
+# turbinas.estado) no se toca. Ver db.purgar_historico.
+RETENCION_DIAS = _int("CDC_RETENCION_DIAS", 90)
+# Cada cuántos minutos corre la purga (en un hilo aparte del poller).
+RETENCION_CADA_MIN = max(1, _int("CDC_RETENCION_CADA_MIN", 60))
+
 # --- Web ---
 # Ventana por defecto del trend al cargar la página (segundos).
 TREND_DEFAULT_RANGE = _int("CDC_TREND_DEFAULT_RANGE", 8 * 3600)

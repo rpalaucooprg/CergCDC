@@ -310,8 +310,8 @@ Puntos que costaron descubrir y no hay que deshacer:
 TG4 es una LM2500+ de 29 MW: **misma estructura, ningún coeficiente en común** —
 ni siquiera el 10050 del schedule. `/api/v1/turbinas/TG4/techo` devuelve **404**
 con la explicación. Es preferible no dar un número a dar uno inventado. Se
-guarda igual su histórico curado, que es el dataset que hará falta el día que se
-ajuste su modelo.
+guarda igual su histórico curado, pero solo los últimos 90 días (retención):
+para ajustar su modelo, exportar `turbinas.lectura` antes de que rote.
 
 ### Calidad del dato
 
@@ -416,9 +416,10 @@ una transacción cada uno (`db.purgar_historico`), de `feeder_sample`,
 vigente no se toca. El DELETE no achica los archivos: autovacuum libera el
 espacio y se reusa, así que con la ventana estable el disco deja de crecer.
 A 2,5 s/ciclo son ~900k filas/día en `feeder_sample` (~80 M en la ventana).
-**Ojo con `turbinas.lectura`:** era el dataset para recalibrar el techo de TG3
-y ajustar el de TG4. Con 90 días hay que exportarlo antes si se quiere
-juntar un año de estaciones (TG3 tiene además todo en `scada.tg3`, MySQL).
+**Decidido (12/2026): todo en 90 días, turbinas incluidas.** `turbinas.lectura`
+tampoco es un archivo: para recalibrar el techo de TG3 con un año de
+estaciones está `scada.tg3` (MySQL, todos los tags). Para TG4 no hay ese
+respaldo: si algún día se ajusta su modelo, exportar antes de que rote.
 
 ## Trampas ya descubiertas (NO repetir)
 
